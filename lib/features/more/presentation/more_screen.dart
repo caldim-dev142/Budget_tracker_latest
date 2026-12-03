@@ -52,11 +52,32 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         path: '/more/cards',
       ),
       _MoreItem(
+        title: 'Net Worth',
+        subtitle: 'Assets minus liabilities',
+        icon: Icons.account_balance_wallet_outlined,
+        color: Colors.green.shade700,
+        path: '/more/net-worth',
+      ),
+      _MoreItem(
         title: 'Accounts',
         subtitle: 'Cash & bank tracking',
         icon: Icons.account_balance_outlined,
         color: Colors.teal.shade600,
         path: '/more/accounts',
+      ),
+      _MoreItem(
+        title: 'Recurring',
+        subtitle: 'Rent, salary, SIPs & bills',
+        icon: Icons.event_repeat_rounded,
+        color: Colors.orange.shade700,
+        path: '/more/recurring',
+      ),
+      _MoreItem(
+        title: 'Import CSV',
+        subtitle: 'Bank statement to transactions',
+        icon: Icons.upload_file_rounded,
+        color: Colors.cyan.shade700,
+        path: '/more/import-csv',
       ),
       _MoreItem(
         title: 'Borrow & Lending',
@@ -71,6 +92,13 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         icon: Icons.assignment_outlined,
         color: Colors.deepPurple.shade500,
         path: '/more/planning',
+      ),
+      _MoreItem(
+        title: 'Reminders',
+        subtitle: 'Phone alerts for bills & dues',
+        icon: Icons.alarm_rounded,
+        color: Colors.pink.shade400,
+        path: '/more/reminders',
       ),
       _MoreItem(
         title: 'Notifications',

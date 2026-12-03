@@ -7,6 +7,9 @@ const _uuid = Uuid();
 
 /// Validated draft from the UI before creating an Entry.
 class EntryDraft {
+  /// Optional client id for a NEW entry (lets the UI attach a receipt to the
+  /// entry it is creating). A fresh UUID is used when null.
+  final String? id;
   final String categoryId;
   final EntryKind kind;
   final String? accountId;
@@ -17,6 +20,7 @@ class EntryDraft {
   final String? parentId;
 
   const EntryDraft({
+    this.id,
     required this.categoryId,
     required this.kind,
     required this.entryDate,
@@ -78,7 +82,7 @@ class AddEntryUseCase {
     }
 
     final entry = Entry(
-      id: _uuid.v4(),
+      id: draft.id ?? _uuid.v4(),
       householdId: _householdId,
       categoryId: draft.categoryId,
       kind: draft.kind,

@@ -73,9 +73,12 @@ class AddEntryController extends StateNotifier<AsyncValue<void>> {
           entryDate: Value(draft.entryDate),
           amountPaise: Value(draft.amount.paise),
           note: Value(draft.note),
+          accountId: Value(draft.accountId),
           updatedAt: Value(DateTime.now()),
         ),
       );
+      // Amount or account may have changed: refresh account balances.
+      await db.accountDao.recalculateAllAccountBalances();
       state = const AsyncValue.data(null);
       _ref.read(syncServiceProvider).triggerSync();
       return true;
@@ -124,3 +127,9 @@ final activeCategoriesProvider = StreamProvider.family<List<CategoriesTableData>
   });
 });
 
+/// Active bank / cash accounts of the current household (for account pickers).
+final activeAccountsProvider = StreamProvider<List<AccountsTableData>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final householdId = ref.watch(authStateProvider).valueOrNull?.householdId ?? 'local';
+  return db.accountDao.watchActiveAccounts(householdId: householdId);
+});

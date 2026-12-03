@@ -173,6 +173,11 @@ class _EntriesList extends ConsumerWidget {
       ),
       data: (list) {
         final catMap = catsAsync.valueOrNull ?? {};
+        // Anchors of split transactions (entries that have split parts).
+        final splitAnchors = {
+          for (final e in list)
+            if (e.parentId != null) e.parentId!,
+        };
 
         final filteredList = list.where((entry) {
           var rawCat = catMap[entry.categoryId] ?? '';
@@ -292,7 +297,11 @@ class _EntriesList extends ConsumerWidget {
             final entry = item as EntriesTableData;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _EntryTile(entry: entry, catMap: catMap),
+              child: _EntryTile(
+                entry: entry,
+                catMap: catMap,
+                isSplit: entry.parentId != null || splitAnchors.contains(entry.id),
+              ),
             );
           },
         );
@@ -306,8 +315,9 @@ class _EntriesList extends ConsumerWidget {
 class _EntryTile extends ConsumerWidget {
   final EntriesTableData entry;
   final Map<String, String> catMap;
+  final bool isSplit;
 
-  const _EntryTile({required this.entry, required this.catMap});
+  const _EntryTile({required this.entry, required this.catMap, this.isSplit = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -422,7 +432,11 @@ class _EntryTile extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      formattedDate,
+                      isSplit && rawCatName.isNotEmpty && catName != rawCatName
+                          ? '$formattedDate · Split: $rawCatName'
+                          : (isSplit ? '$formattedDate · Split part' : formattedDate),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: cs.onSurfaceVariant.withValues(alpha: 0.8),
                             fontSize: 12,
