@@ -61,6 +61,13 @@ dependencies:
   collection: ^1.18.0
   rxdart: ^0.27.7
  
+  # Tier 1: CSV import, reminders, receipts
+  file_picker: ^10.1.0
+  flutter_local_notifications: ^19.0.0
+  timezone: ^0.10.0
+  flutter_timezone: ^4.0.0
+  image_picker: ^1.1.2
+
   # Crash / observability
   firebase_crashlytics: ^4.1.0
   share_plus: ^12.0.2

@@ -18,6 +18,7 @@ import '../../../data/local/database.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 import '../../transactions/providers/transactions_providers.dart';
+import '../copy/budget_copy_screen.dart';
 
 const _uuid = Uuid();
 
@@ -65,6 +66,11 @@ class BudgetScreen extends ConsumerWidget {
               floating: true,
               forceElevated: innerBoxIsScrolled,
               actions: [
+                IconButton(
+                  icon: const Icon(Icons.content_copy_rounded),
+                  tooltip: 'Copy budget from another month',
+                  onPressed: () => openBudgetCopy(context, ref.read(selectedMonthProvider)),
+                ),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline_rounded),
                   tooltip: 'Add Category',
@@ -403,9 +409,28 @@ class _BudgetPlannerTabState extends ConsumerState<_BudgetPlannerTab> {
           );
           final isSearching = _searchQuery.isNotEmpty;
 
+          final monthHasBudget = budgets.any((b) => b.amountPaise > 0);
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
             children: [
+              if (!monthHasBudget) ...[
+                Card(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                    leading: Icon(Icons.content_copy_rounded, color: cs.primary),
+                    title: Text('${ym.toDisplayString()} has no budget yet',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Copy amounts from an earlier month and adjust them.'),
+                    trailing: FilledButton.tonal(
+                      onPressed: () => openBudgetCopy(context, ym),
+                      child: const Text('Copy'),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               // Summary Header Card
               Card(
                 color: cs.primaryContainer.withValues(alpha: 0.3),

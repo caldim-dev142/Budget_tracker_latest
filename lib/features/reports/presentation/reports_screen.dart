@@ -122,6 +122,12 @@ class ReportsScreen extends ConsumerWidget {
             ),
           ),
           const _ReportCard(
+            title: 'Custom Date Range',
+            subtitle: 'Totals and categories for any period you choose',
+            icon: Icons.date_range_rounded,
+            reportId: 'range',
+          ),
+          const _ReportCard(
             title: 'Monthly Trends',
             subtitle: 'Income & spending trends over time',
             icon: Icons.show_chart_rounded,

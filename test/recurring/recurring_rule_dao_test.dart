@@ -837,7 +837,7 @@ void main() {
       expect(entries.isEmpty, isTrue);
     });
 
-    test('unpausing generates missing transactions from lastProcessedDate up to today', () async {
+    test('resume with catchUp: true back-fills missing transactions up to today', () async {
       final db = _buildTestDb();
       addTearDown(db.close);
       final container = ProviderContainer(
@@ -861,8 +861,8 @@ void main() {
         ),
       );
 
-      // Unpause rule
-      await service.resumeRule('r-unpause');
+      // Unpause rule, explicitly asking for catch-up
+      await service.resumeRule('r-unpause', catchUp: true);
 
       // Now run generateDueEntries as of March 15 (should catch up Feb and Mar)
       final generated = await service.generateDueEntries(
@@ -874,6 +874,168 @@ void main() {
 
       final entries = await db.select(db.entriesTable).get();
       expect(entries.length, 2);
+    });
+  });
+
+  group('Resume without catch-up (default)', () {
+    ProviderContainer makeContainer(AppDatabase db) {
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          triggerSyncCallbackProvider.overrideWithValue(() async {}),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('paused months are NOT back-filled; pre-pause pending stays pending', () async {
+      final db = _buildTestDb();
+      addTearDown(db.close);
+      final service = makeContainer(db).read(recurringServiceProvider);
+      await _seedCategory(db, 'cat-1', 'hh-1');
+
+      // Jan 10 processed; Feb 10 pending (not processed) before pause.
+      // Paused on Feb 20. Resumed on May 15.
+      await db.recurringRuleDao.upsertRule(
+        _ruleCompanion(
+          id: 'r-np',
+          dayOfMonth: 10,
+          startDate: DateTime(2026, 1, 1),
+          processedThrough: DateTime(2026, 1, 10, 12),
+          isActive: false,
+          mode: 'remind',
+          updatedAt: DateTime(2026, 2, 20, 9),
+        ),
+      );
+
+      await service.resumeRule('r-np', asOf: DateTime(2026, 5, 15, 10));
+
+      final rule = (await db.recurringRuleDao.getById('r-np'))!;
+      expect(rule.isActive, isTrue);
+      // Mar 10, Apr 10, May 10 fell during the pause → processed.
+      expect(db.recurringRuleDao.isOccurrenceProcessed(rule, DateTime(2026, 3, 10, 12)), isTrue);
+      expect(db.recurringRuleDao.isOccurrenceProcessed(rule, DateTime(2026, 4, 10, 12)), isTrue);
+      expect(db.recurringRuleDao.isOccurrenceProcessed(rule, DateTime(2026, 5, 10, 12)), isTrue);
+      // Feb 10 was due BEFORE the pause → still pending.
+      expect(db.recurringRuleDao.isOccurrenceProcessed(rule, DateTime(2026, 2, 10, 12)), isFalse);
+
+      final reminders = await service.getDueReminders(
+        householdId: 'hh-1',
+        asOf: DateTime(2026, 5, 15, 10),
+      );
+      expect(reminders.single.due, [DateTime(2026, 2, 10, 12)]);
+    });
+
+    test('auto rule resumed: no entries created for paused months', () async {
+      final db = _buildTestDb();
+      addTearDown(db.close);
+      final service = makeContainer(db).read(recurringServiceProvider);
+      await _seedCategory(db, 'cat-1', 'hh-1');
+
+      await db.recurringRuleDao.upsertRule(
+        _ruleCompanion(
+          id: 'r-auto-np',
+          dayOfMonth: 10,
+          startDate: DateTime(2026, 1, 1),
+          processedThrough: DateTime(2026, 1, 10, 12),
+          isActive: false,
+          mode: 'auto',
+          updatedAt: DateTime(2026, 1, 20, 9),
+        ),
+      );
+
+      await service.resumeRule('r-auto-np', asOf: DateTime(2026, 4, 15, 10));
+      final generated = await service.generateDueEntries(
+        householdId: 'hh-1',
+        createdBy: 'user-1',
+        asOf: DateTime(2026, 4, 15, 10),
+      );
+      expect(generated, 0);
+      expect(await db.select(db.entriesTable).get(), isEmpty);
+
+      // Next month's occurrence is generated normally.
+      final next = await service.generateDueEntries(
+        householdId: 'hh-1',
+        createdBy: 'user-1',
+        asOf: DateTime(2026, 5, 10, 13),
+      );
+      expect(next, 1);
+    });
+
+    test('occurrence due on the resume day stays due', () async {
+      final db = _buildTestDb();
+      addTearDown(db.close);
+      final service = makeContainer(db).read(recurringServiceProvider);
+      await _seedCategory(db, 'cat-1', 'hh-1');
+
+      await db.recurringRuleDao.upsertRule(
+        _ruleCompanion(
+          id: 'r-today',
+          dayOfMonth: 10,
+          startDate: DateTime(2026, 1, 1),
+          processedThrough: DateTime(2026, 1, 10, 12),
+          isActive: false,
+          mode: 'auto',
+          updatedAt: DateTime(2026, 1, 20, 9),
+        ),
+      );
+
+      await service.resumeRule('r-today', asOf: DateTime(2026, 3, 10, 8));
+      final generated = await service.generateDueEntries(
+        householdId: 'hh-1',
+        createdBy: 'user-1',
+        asOf: DateTime(2026, 3, 10, 8),
+      );
+      // Feb 10 skipped (paused); Mar 10 (today) generated.
+      expect(generated, 1);
+      final entries = await db.select(db.entriesTable).get();
+      expect(entries.single.id, RecurringService.occurrenceEntryId('r-today', DateTime(2026, 3, 10)));
+    });
+  });
+
+  group('Edit day of month', () {
+    test('moving the day later does not add a second occurrence in a handled month', () async {
+      final db = _buildTestDb();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          triggerSyncCallbackProvider.overrideWithValue(() async {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      final service = container.read(recurringServiceProvider);
+      await _seedCategory(db, 'cat-1', 'hh-1');
+
+      // March (day 5) already processed.
+      await db.recurringRuleDao.upsertRule(
+        _ruleCompanion(
+          id: 'r-day',
+          dayOfMonth: 5,
+          startDate: DateTime(2026, 1, 1),
+          processedThrough: DateTime(2026, 3, 5, 12),
+          mode: 'auto',
+        ),
+      );
+
+      await service.editRule(id: 'r-day', dayOfMonth: 20);
+
+      final generated = await service.generateDueEntries(
+        householdId: 'hh-1',
+        createdBy: 'user-1',
+        asOf: DateTime(2026, 3, 25, 10),
+      );
+      expect(generated, 0, reason: 'March was already handled on the 5th');
+
+      final april = await service.generateDueEntries(
+        householdId: 'hh-1',
+        createdBy: 'user-1',
+        asOf: DateTime(2026, 4, 20, 13),
+      );
+      expect(april, 1);
+      final entries = await db.select(db.entriesTable).get();
+      expect(entries.single.id, RecurringService.occurrenceEntryId('r-day', DateTime(2026, 4, 20)));
     });
   });
 

@@ -15,6 +15,7 @@ import '../../../shared/widgets/pressable_scale.dart';
 import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/dashboard_providers.dart';
+import '../../recurring/presentation/recurring_due_card.dart';
 
 /// Annual Targets overview — displayed on dashboard as a quick summary.
 final _dashAnnualTargetsProvider = StreamProvider.autoDispose
@@ -101,6 +102,7 @@ class DashboardScreen extends ConsumerWidget {
                     _ReconciliationInsightBanner(difference: vm.snapshot!.reconciliationDifference),
                   ],
                   const SizedBox(height: 16),
+                  const RecurringDueCard(showManageLink: true),
                   _WaterfallCard(result: vm.waterfall),
                   const SizedBox(height: 16),
                   _AccountsPanel(

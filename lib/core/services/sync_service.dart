@@ -9,7 +9,6 @@ import '../../domain/entities/entry.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import '../../data/local/database.dart';
 import '../../data/local/daos/sync_queue_dao.dart';
-import '../../data/local/tables/tables.dart' show RecurringRulesTableCompanion;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../security/secure_store.dart';
 import 'app_init_service.dart';

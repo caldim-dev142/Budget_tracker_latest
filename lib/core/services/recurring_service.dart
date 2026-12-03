@@ -50,12 +50,16 @@ class RecurringService {
   ///
   /// Uses LOCAL calendar dates throughout. Handles month-end clamping
   /// (day 31 in a 28-day month → 28th).
+  ///
+  /// [includeInactive]: when true, a paused rule's schedule is still computed.
+  /// Used by [resumeRule] to find the occurrences that fell during the pause.
   static List<DateTime> scheduledOccurrences(
     RecurringRulesTableData rule, {
     required DateTime from,
     required DateTime to,
+    bool includeInactive = false,
   }) {
-    if (!rule.isActive) return const [];
+    if (!rule.isActive && !includeInactive) return const [];
     if (rule.deletedAt != null) return const [];
 
     final start = rule.startDate.toLocal();
@@ -431,10 +435,15 @@ class RecurringService {
       updatedAt: now,
     );
     await _db.recurringRuleDao.upsertRule(companion);
+    _triggerSync();
     return (await _db.recurringRuleDao.getByIdAny(id))!;
   }
 
   /// Updates non-processed-state fields of a rule (last-write-wins).
+  ///
+  /// A null argument means "leave unchanged". To CLEAR a nullable field pass
+  /// the matching flag: [clearAccount], [clearCard], [clearNote], [clearEndDate].
+  /// Edits only affect FUTURE occurrences; already-created entries are untouched.
   Future<void> editRule({
     required String id,
     String? kind,
@@ -446,11 +455,31 @@ class RecurringService {
     int? dayOfMonth,
     DateTime? endDate,
     String? mode,
+    bool clearAccount = false,
+    bool clearCard = false,
+    bool clearNote = false,
+    bool clearEndDate = false,
   }) async {
     assert(amountPaise == null || amountPaise > 0, 'amountPaise must be positive');
     assert(dayOfMonth == null || (dayOfMonth >= 1 && dayOfMonth <= 31));
     assert(mode == null || mode == 'auto' || mode == 'remind');
     assert(kind == null || kind == 'spending' || kind == 'income');
+
+    // Changing the day must not create a second occurrence in a month that
+    // was already handled: if the month of the last processed occurrence would
+    // get a new (later) occurrence, mark that new date processed too.
+    final before = await _db.recurringRuleDao.getById(id);
+    if (before != null &&
+        dayOfMonth != null &&
+        dayOfMonth != before.dayOfMonth &&
+        before.processedThrough != null) {
+      final pt = before.processedThrough!.toLocal();
+      final lastDay = DateTime(pt.year, pt.month + 1, 0).day;
+      final newOcc = DateTime(pt.year, pt.month, dayOfMonth.clamp(1, lastDay), 12);
+      if (newOcc.isAfter(pt)) {
+        await _db.recurringRuleDao.markOccurrenceProcessed(id, newOcc);
+      }
+    }
 
     await (_db.update(_db.recurringRulesTable)
           ..where((r) => r.id.equals(id)))
@@ -459,53 +488,90 @@ class RecurringService {
         kind: kind != null ? Value(kind) : const Value.absent(),
         categoryId:
             categoryId != null ? Value(categoryId) : const Value.absent(),
-        accountId: accountId != null ? Value(accountId) : const Value.absent(),
-        cardId: cardId != null ? Value(cardId) : const Value.absent(),
+        accountId: clearAccount
+            ? const Value(null)
+            : (accountId != null ? Value(accountId) : const Value.absent()),
+        cardId: clearCard
+            ? const Value(null)
+            : (cardId != null ? Value(cardId) : const Value.absent()),
         amountPaise:
             amountPaise != null ? Value(amountPaise) : const Value.absent(),
-        note: note != null ? Value(note) : const Value.absent(),
+        note: clearNote
+            ? const Value(null)
+            : (note != null ? Value(note) : const Value.absent()),
         dayOfMonth:
             dayOfMonth != null ? Value(dayOfMonth) : const Value.absent(),
-        endDate: endDate != null ? Value(endDate) : const Value.absent(),
+        endDate: clearEndDate
+            ? const Value(null)
+            : (endDate != null ? Value(endDate) : const Value.absent()),
         mode: mode != null ? Value(mode) : const Value.absent(),
         updatedAt: Value(DateTime.now()),
       ),
     );
+    _triggerSync();
   }
 
-  Future<void> pauseRule(String id) =>
-      _db.recurringRuleDao.pause(id);
+  Future<void> pauseRule(String id) async {
+    await _db.recurringRuleDao.pause(id);
+    _triggerSync();
+  }
 
   /// Resumes a paused rule.
-  /// SPEC Item 10 Decision: unpausing generates missing transactions from
-  /// lastProcessedDate up to today, respecting closed months (default: catchUp = true).
-  /// If [catchUp] is false, marks past occurrences as processed without generating entries.
+  ///
+  /// Default (catchUp = false): occurrences that fell DURING the pause are
+  /// marked processed WITHOUT creating entries, so resuming never back-fills
+  /// paused months. Occurrences before the pause that were still pending stay
+  /// pending, and an occurrence due TODAY is left due (resuming on the due day
+  /// still generates / reminds today's occurrence).
+  ///
+  /// [pausedAt]: when the rule was paused. Defaults to the rule's updatedAt,
+  /// which [pauseRule] sets at pause time.
+  ///
+  /// catchUp = true: no occurrences are marked; the next generator run back-fills
+  /// every unprocessed occurrence (closed months are still respected).
   Future<void> resumeRule(
     String id, {
-    bool catchUp = true,
+    bool catchUp = false,
     DateTime? pausedAt,
     DateTime? asOf,
   }) async {
     final rule = await _db.recurringRuleDao.getById(id);
     if (rule == null) return;
 
-    if (!catchUp) {
-      // If explicitly instructed not to catch up, mark occurrences as processed
+    if (!catchUp && !rule.isActive) {
       final pauseTime = (pausedAt ?? rule.updatedAt).toLocal();
       final nowLocal = (asOf ?? DateTime.now()).toLocal();
-      final todayLocal = DateTime(nowLocal.year, nowLocal.month, nowLocal.day, 23, 59, 59);
+      // Up to the END of yesterday: today's occurrence stays due.
+      final endOfYesterday =
+          DateTime(nowLocal.year, nowLocal.month, nowLocal.day)
+              .subtract(const Duration(microseconds: 1));
 
-      final pausedOccurrences = scheduledOccurrences(
-        rule,
-        from: pauseTime,
-        to: todayLocal,
-      );
-      for (final occ in pausedOccurrences) {
-        await _db.recurringRuleDao.markOccurrenceProcessed(rule.id, occ);
+      if (!pauseTime.isAfter(endOfYesterday)) {
+        // includeInactive: the rule is still paused at this point, and the
+        // normal schedule returns nothing for paused rules.
+        final pausedOccurrences = scheduledOccurrences(
+          rule,
+          from: pauseTime,
+          to: endOfYesterday,
+          includeInactive: true,
+        );
+        for (final occ in pausedOccurrences) {
+          // Only occurrences strictly after the pause moment.
+          if (!occ.isAfter(pauseTime)) continue;
+          await _db.recurringRuleDao.markOccurrenceProcessed(rule.id, occ);
+        }
       }
     }
 
     await _db.recurringRuleDao.resume(id);
+    _triggerSync();
+  }
+
+  void _triggerSync() {
+    try {
+      final syncSvc = _ref.read(triggerSyncCallbackProvider);
+      unawaited(syncSvc());
+    } catch (_) {}
   }
 
   /// Soft-deletes a rule: sets deletedAt, updatedAt, and enqueues the deletion.
@@ -515,11 +581,7 @@ class RecurringService {
       entity: 'recurring_rule',
       entityId: id,
     );
-    // A2: Always trigger sync
-    try {
-      final syncSvc = _ref.read(triggerSyncCallbackProvider);
-      unawaited(syncSvc());
-    } catch (_) {}
+    _triggerSync();
   }
 
   // ── Sync helpers ──────────────────────────────────────────────────────────

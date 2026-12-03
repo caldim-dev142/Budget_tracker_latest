@@ -179,6 +179,118 @@ function sameInstant(a: Date | string | null | undefined, b: Date | string | nul
   return tA === tB;
 }
 
+/**
+ * A4: Decide how to write one incoming recurring rule.
+ * - Processed state is ALWAYS union-merged (never lost).
+ * - Non-processed fields use last-write-wins on updatedAt.
+ * - deletedAt is sticky.
+ * - Compaction uses the schedule (dayOfMonth/startDate) of the version that wins LWW.
+ * Returns null when nothing would change (row is skipped).
+ */
+export function planRecurringRuleUpsert(
+  householdId: string,
+  r: SyncRecurringRuleDto,
+  existing: any | null,
+): { create: any; update: any } | null {
+  const incomingUpdatedAt = r.updatedAt ? new Date(r.updatedAt) : new Date();
+  const existingUpdatedAt = existing?.updatedAt ? new Date(existing.updatedAt) : null;
+  const shouldApplyLww = !existingUpdatedAt || incomingUpdatedAt > existingUpdatedAt;
+
+  // Winning schedule for compaction.
+  const ruleShape = shouldApplyLww || !existing
+    ? { dayOfMonth: r.dayOfMonth, startDate: r.startDate }
+    : { dayOfMonth: existing.dayOfMonth, startDate: existing.startDate };
+
+  const existingDates: string[] = existing ? JSON.parse(existing.processedDates || '[]') : [];
+  const existingThrough = existing?.processedThrough ?? null;
+  const merged = mergeProcessedState(
+    ruleShape,
+    { processedThrough: existingThrough, processedDates: existingDates },
+    {
+      processedThrough: r.processedThrough ? new Date(r.processedThrough) : null,
+      processedDates: r.processedDates ?? [],
+    },
+  );
+  const mergedDatesJson = JSON.stringify(merged.processedDates);
+
+  let mergedDeletedAt: Date | null = null;
+  if (existing?.deletedAt) {
+    mergedDeletedAt = existing.deletedAt; // sticky
+  } else if (r.deletedAt) {
+    mergedDeletedAt = new Date(r.deletedAt);
+  }
+
+  const lwwFields = {
+    kind: r.kind,
+    categoryId: r.categoryId,
+    accountId: r.accountId ?? null,
+    cardId: r.cardId ?? null,
+    amountPaise: r.amountPaise,
+    note: r.note ?? null,
+    dayOfMonth: r.dayOfMonth,
+    startDate: new Date(r.startDate),
+    endDate: r.endDate ? new Date(r.endDate) : null,
+    mode: r.mode,
+    isActive: r.isActive ?? true,
+  };
+
+  const create = {
+    id: r.id,
+    householdId,
+    ...lwwFields,
+    processedThrough: merged.processedThrough,
+    processedDates: mergedDatesJson,
+    updatedAt: incomingUpdatedAt,
+    deletedAt: mergedDeletedAt,
+  };
+
+  if (!existing) {
+    return { create, update: { ...lwwFields, processedThrough: merged.processedThrough, processedDates: mergedDatesJson, updatedAt: incomingUpdatedAt, deletedAt: mergedDeletedAt } };
+  }
+
+  const processedUnchanged =
+    sameInstant(existingThrough, merged.processedThrough) &&
+    JSON.stringify([...existingDates].sort()) === mergedDatesJson;
+  const deletedUnchanged = sameInstant(existing.deletedAt, mergedDeletedAt);
+
+  if (shouldApplyLww) {
+    const fieldsUnchanged =
+      existing.kind === lwwFields.kind &&
+      existing.categoryId === lwwFields.categoryId &&
+      (existing.accountId ?? null) === lwwFields.accountId &&
+      (existing.cardId ?? null) === lwwFields.cardId &&
+      Number(existing.amountPaise) === Number(lwwFields.amountPaise) &&
+      (existing.note ?? null) === lwwFields.note &&
+      existing.dayOfMonth === lwwFields.dayOfMonth &&
+      sameInstant(existing.startDate, lwwFields.startDate) &&
+      sameInstant(existing.endDate ?? null, lwwFields.endDate) &&
+      existing.mode === lwwFields.mode &&
+      existing.isActive === lwwFields.isActive;
+    if (fieldsUnchanged && processedUnchanged && deletedUnchanged) return null;
+    return {
+      create,
+      update: {
+        ...lwwFields,
+        processedThrough: merged.processedThrough,
+        processedDates: mergedDatesJson,
+        updatedAt: incomingUpdatedAt,
+        deletedAt: mergedDeletedAt,
+      },
+    };
+  }
+
+  // Incoming is older: only processed state / sticky deletedAt may change.
+  if (processedUnchanged && deletedUnchanged) return null;
+  return {
+    create,
+    update: {
+      processedThrough: merged.processedThrough,
+      processedDates: mergedDatesJson,
+      deletedAt: mergedDeletedAt,
+    },
+  };
+}
+
 @Injectable()
 export class SyncService {
   constructor(
@@ -1110,87 +1222,27 @@ export class SyncService {
           }
         }
 
-        // 16. Recurring Rules — upsert with LWW on non-processed fields + union-merge on processed state
-        for (const r of recurringRulesToUpsert) {
-          // Batch-load existing row (already fetched in Phase 1 existingMap — re-use within tx)
-          const existing = await tx.recurringRule.findUnique({ where: { id: r.id } });
-          const incomingDates: string[] = r.processedDates ?? [];
-          const incomingThrough = r.processedThrough ? new Date(r.processedThrough) : null;
-          const existingDates: string[] = existing ? JSON.parse(existing.processedDates || '[]') : [];
-          const existingThrough = existing?.processedThrough ?? null;
-
-          // Processed state: ALWAYS union-merge regardless of updatedAt
-          const ruleShape = { dayOfMonth: r.dayOfMonth, startDate: r.startDate };
-          const merged = mergeProcessedState(
-            ruleShape,
-            { processedThrough: existingThrough, processedDates: existingDates },
-            { processedThrough: incomingThrough, processedDates: incomingDates },
+        // 16. Recurring Rules — LWW on non-processed fields + union-merge on processed state.
+        //     A4: one batched lookup inside the transaction (no per-row findUnique),
+        //     unchanged rows are skipped, and compaction uses the WINNING schedule.
+        if (recurringRulesToUpsert.length > 0) {
+          const existingRuleRows = await findManyBatch(
+            tx.recurringRule,
+            recurringRulesToUpsert.map((r) => r.id),
+          );
+          const existingRuleMap = new Map<string, any>(
+            existingRuleRows.map((row: any) => [row.id, row]),
           );
 
-          // LWW: apply incoming non-processed fields only if incoming.updatedAt > existing.updatedAt
-          const incomingUpdatedAt = r.updatedAt ? new Date(r.updatedAt) : new Date();
-          const existingUpdatedAt = existing?.updatedAt ? new Date(existing.updatedAt) : null;
-          const shouldApplyLww = !existingUpdatedAt || incomingUpdatedAt > existingUpdatedAt;
-
-          // Sticky deletedAt: once set, incoming null never clears it
-          let mergedDeletedAt: Date | null = null;
-          if (existing?.deletedAt) {
-            mergedDeletedAt = existing.deletedAt; // sticky
-          } else if (r.deletedAt) {
-            mergedDeletedAt = new Date(r.deletedAt);
+          for (const r of recurringRulesToUpsert) {
+            const plan = planRecurringRuleUpsert(householdId, r, existingRuleMap.get(r.id) ?? null);
+            if (!plan) continue; // unchanged — nothing to write
+            await tx.recurringRule.upsert({
+              where: { id: r.id },
+              create: plan.create,
+              update: plan.update,
+            });
           }
-
-          // Build the upsert data
-          const createData = {
-            id: r.id,
-            householdId,
-            kind: r.kind,
-            categoryId: r.categoryId,
-            accountId: r.accountId ?? null,
-            cardId: r.cardId ?? null,
-            amountPaise: r.amountPaise,
-            note: r.note ?? null,
-            dayOfMonth: r.dayOfMonth,
-            startDate: new Date(r.startDate),
-            endDate: r.endDate ? new Date(r.endDate) : null,
-            mode: r.mode,
-            isActive: r.isActive ?? true,
-            processedThrough: merged.processedThrough,
-            processedDates: JSON.stringify(merged.processedDates),
-            updatedAt: incomingUpdatedAt,
-            deletedAt: mergedDeletedAt,
-          };
-
-          const updateData = shouldApplyLww
-            ? {
-                kind: r.kind,
-                categoryId: r.categoryId,
-                accountId: r.accountId ?? null,
-                cardId: r.cardId ?? null,
-                amountPaise: r.amountPaise,
-                note: r.note ?? null,
-                dayOfMonth: r.dayOfMonth,
-                startDate: new Date(r.startDate),
-                endDate: r.endDate ? new Date(r.endDate) : null,
-                mode: r.mode,
-                isActive: r.isActive ?? true,
-                processedThrough: merged.processedThrough,
-                processedDates: JSON.stringify(merged.processedDates),
-                updatedAt: incomingUpdatedAt,
-                deletedAt: mergedDeletedAt,
-              }
-            : {
-                // Incoming is older: only update processed state
-                processedThrough: merged.processedThrough,
-                processedDates: JSON.stringify(merged.processedDates),
-                deletedAt: mergedDeletedAt,
-              };
-
-          await tx.recurringRule.upsert({
-            where: { id: r.id },
-            create: createData,
-            update: updateData,
-          });
         }
       });
 

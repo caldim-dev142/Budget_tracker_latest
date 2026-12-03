@@ -86,9 +86,18 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
         .write(entry);
   }
 
+  /// Soft-deletes an entry. If it is the anchor of a split, its split parts
+  /// (entries whose parentId = id) are deleted with it so no orphaned part
+  /// keeps counting in totals.
   Future<void> softDelete(String id) {
-    return (update(entriesTable)..where((e) => e.id.equals(id)))
-        .write(EntriesTableCompanion(deletedAt: Value(DateTime.now())));
+    return transaction(() async {
+      final now = DateTime.now();
+      await (update(entriesTable)..where((e) => e.id.equals(id)))
+          .write(EntriesTableCompanion(deletedAt: Value(now)));
+      await (update(entriesTable)
+            ..where((e) => e.parentId.equals(id) & e.deletedAt.isNull()))
+          .write(EntriesTableCompanion(deletedAt: Value(now), updatedAt: Value(now)));
+    });
   }
 
   Future<List<EntriesTableData>> getMonth(String yearMonth, {String? householdId}) {

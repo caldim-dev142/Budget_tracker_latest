@@ -22,6 +22,12 @@ import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/borrow_lending/presentation/borrow_lending_screen.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/recurring/presentation/recurring_lifecycle.dart';
+import '../../features/recurring/presentation/recurring_screen.dart';
+import '../../features/transactions/csv_import/csv_import_screen.dart';
+import '../../features/reminders/reminder_settings_screen.dart';
+import '../../features/networth/net_worth_screen.dart';
+import '../../features/reports/range/range_report_screen.dart';
 import '../widgets/nav_shell.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
@@ -83,7 +89,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // Main shell with bottom navigation
       ShellRoute(
-        builder: (context, state, child) => NavShell(child: child),
+        builder: (context, state, child) =>
+            NavShell(child: RecurringLifecycle(child: child)),
         routes: [
           GoRoute(
             path: '/dashboard',
@@ -115,6 +122,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/reports',
             builder: (_, __) => const ReportsScreen(),
             routes: [
+              // Must stay BEFORE ':id' so it is not treated as a report id.
+              GoRoute(
+                path: 'range',
+                builder: (_, __) => const RangeReportScreen(),
+              ),
               GoRoute(
                 path: ':id',
                 builder: (_, state) => ReportDetailScreen(
@@ -158,6 +170,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/more/borrow-lending',
             builder: (_, __) => const BorrowLendingScreen(),
+          ),
+          GoRoute(
+            path: '/more/recurring',
+            builder: (_, __) => const RecurringScreen(),
+          ),
+          GoRoute(
+            path: '/more/import-csv',
+            builder: (_, __) => const CsvImportScreen(),
+          ),
+          GoRoute(
+            path: '/more/reminders',
+            builder: (_, __) => const ReminderSettingsScreen(),
+          ),
+          GoRoute(
+            path: '/more/net-worth',
+            builder: (_, __) => const NetWorthScreen(),
           ),
         ],
       ),

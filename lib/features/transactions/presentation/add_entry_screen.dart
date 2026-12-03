@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/category_icons.dart';
 import '../../../core/utils/money.dart';
@@ -11,6 +14,12 @@ import '../../../data/local/database.dart';
 import '../../../domain/entities/entry.dart';
 import '../../../domain/usecases/add_entry.dart';
 import '../../../shared/widgets/pressable_scale.dart';
+import '../../../core/services/recurring_service.dart';
+import '../../recurring/presentation/recurring_rule_editor.dart';
+import '../../recurring/providers/recurring_providers.dart';
+import '../split/split_editor_screen.dart';
+import '../receipts/receipt_section.dart';
+import '../receipts/receipt_store.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 import '../providers/transactions_providers.dart';
 
@@ -38,6 +47,17 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   final _amountFocusNode = FocusNode();
   EntryKind _kind = EntryKind.spending;
   bool _saving = false;
+  // Recurring (new Expense / Income entries only)
+  bool _repeatMonthly = false;
+  // Account the money moves in/out of (null = no account).
+  String? _accountId;
+  // Receipt: id used for a NEW entry so its photo can be stored with it.
+  final String _newEntryId = const Uuid().v4();
+  Uint8List? _pendingReceipt;
+  String _repeatMode = 'auto'; // 'auto' | 'remind'
+
+  bool get _canRepeat =>
+      _kind == EntryKind.spending || _kind == EntryKind.income;
 
   @override
   void initState() {
@@ -49,6 +69,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
       Future.microtask(() => _loadExistingEntry());
     } else {
       Future.microtask(() => _autoPreselectCategory());
+      Future.microtask(() => _preselectAccount());
       // Auto-open keyboard on new entry so user can type immediately
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) _amountFocusNode.requestFocus();
@@ -77,6 +98,17 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     } catch (_) {}
   }
 
+  /// New entries default to the first active account so the money is
+  /// reflected in an account balance (keeps month-close reconciliation right).
+  Future<void> _preselectAccount() async {
+    try {
+      final accounts = await ref.read(activeAccountsProvider.future);
+      if (accounts.isNotEmpty && mounted && _accountId == null) {
+        setState(() => _accountId = accounts.first.id);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadExistingEntry() async {
     final db = ref.read(appDatabaseProvider);
     final entry = await db.entryDao.getById(widget.entryId!);
@@ -90,6 +122,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         _selectedCategoryName = category?.name ?? entry.categoryId;
         _entryDate = entry.entryDate.toLocal();
         _noteCtrl.text = entry.note ?? '';
+        _accountId = entry.accountId;
         _kind = _kindFromString(entry.kind);
       });
     }
@@ -137,11 +170,13 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     setState(() => _saving = true);
 
     final draft = EntryDraft(
+      id: widget.entryId == null ? _newEntryId : null,
       categoryId: _selectedCategoryId!,
       kind: _kind,
       entryDate: _entryDate,
       amount: _parsedAmount!,
       note: _noteCtrl.text.isEmpty ? null : _noteCtrl.text,
+      accountId: _accountId,
     );
 
     final bool success;
@@ -158,14 +193,77 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     if (mounted) {
       setState(() => _saving = false);
       if (success) {
+        var message = '$_kindLabel saved successfully!';
+        final pendingReceipt = _pendingReceipt;
+        if (widget.entryId == null && pendingReceipt != null) {
+          try {
+            await ref.read(receiptStoreProvider).save(_newEntryId, pendingReceipt);
+          } catch (_) {
+            // The transaction is saved; only the photo failed.
+            if (mounted) AppFeedback.showWarning(context, 'Saved, but the receipt photo could not be stored.');
+          }
+          if (!mounted) return;
+        }
+        if (widget.entryId == null && _repeatMonthly && _canRepeat) {
+          final repeated = await _createRepeatRule(draft);
+          if (!mounted) return;
+          message = repeated
+              ? '$_kindLabel saved · repeats monthly on day ${_entryDate.day}'
+              : '$_kindLabel saved, but the monthly repeat could not be set up';
+        }
         ref.read(selectedMonthProvider.notifier).select(YearMonth.fromDate(_entryDate));
-        AppFeedback.showSuccess(context, '$_kindLabel saved successfully!');
+        AppFeedback.showSuccess(context, message);
         context.pop();
       } else {
         final err = ref.read(addEntryControllerProvider).error;
         AppFeedback.showError(context, 'Failed to save entry', error: err);
       }
     }
+  }
+
+  /// Creates the monthly rule for a just-saved entry. The entry's own month
+  /// counts as done, so the first generated occurrence is next month.
+  Future<bool> _createRepeatRule(EntryDraft draft) async {
+    try {
+      await ref.read(recurringServiceProvider).createRule(
+            householdId: ref.read(recurringHouseholdIdProvider),
+            kind: _kind == EntryKind.income ? 'income' : 'spending',
+            categoryId: draft.categoryId,
+            amountPaise: draft.amount.paise,
+            note: draft.note,
+            dayOfMonth: _entryDate.day,
+            startDate: DateTime(_entryDate.year, _entryDate.month, _entryDate.day),
+            accountId: _accountId,
+            mode: _repeatMode,
+            fromEntryDate: _entryDate,
+          );
+      return true;
+    } catch (e) {
+      debugPrint('[AddEntry] Failed to create recurring rule: $e');
+      return false;
+    }
+  }
+
+  Future<void> _openSplit() async {
+    final changed = await openSplitEditor(context, widget.entryId!);
+    // The split editor changed this entry's amount/category; close the stale editor.
+    if (changed && mounted) context.pop();
+  }
+
+  Future<void> _makeRecurring() async {
+    final names = ref.read(recurringCategoryNamesProvider).valueOrNull ?? const {};
+    await openRecurringRuleEditor(
+      context,
+      prefill: RecurringPrefill(
+        kind: _kind == EntryKind.income ? 'income' : 'spending',
+        categoryId: _selectedCategoryId,
+        categoryName: _selectedCategoryName ?? names[_selectedCategoryId],
+        amountPaise: _parsedAmount?.paise,
+        note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+        fromEntryDate: _entryDate,
+        accountId: _accountId,
+      ),
+    );
   }
 
   @override
@@ -184,6 +282,18 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
       appBar: AppBar(
         title: Text(widget.entryId != null ? 'Edit $_kindLabel' : 'Add $_kindLabel'),
         actions: [
+          if (widget.entryId != null && _canRepeat)
+            IconButton(
+              tooltip: 'Split',
+              icon: const Icon(Icons.call_split_rounded),
+              onPressed: _saving ? null : _openSplit,
+            ),
+          if (widget.entryId != null && _canRepeat)
+            IconButton(
+              tooltip: 'Make recurring',
+              icon: const Icon(Icons.event_repeat_rounded),
+              onPressed: _saving ? null : _makeRecurring,
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
@@ -369,6 +479,13 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
             ),
             const SizedBox(height: 8),
 
+            // ─── Account ─────────────────────────────────────────────────────
+            _AccountSelector(
+              value: _accountId,
+              onChanged: (v) => setState(() => _accountId = v),
+            ),
+            const SizedBox(height: 8),
+
             // ─── Date & Time picker ──────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -445,9 +562,74 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
                   hintText: 'Add Note (optional)',
                   prefixIcon: Icon(Icons.notes_outlined, color: cs.onSurfaceVariant),
                 ),
-                maxLines: 1,
+                minLines: 1,
+                maxLines: 3,
+                maxLength: 200,
+                textCapitalization: TextCapitalization.sentences,
               ),
             ),
+
+            // ─── Receipt photo ───────────────────────────────────────────────
+            ReceiptSection(
+              entryId: widget.entryId ?? _newEntryId,
+              isSaved: widget.entryId != null,
+              pendingBytes: _pendingReceipt,
+              onPendingChanged: (b) => setState(() => _pendingReceipt = b),
+            ),
+
+            // ─── Repeat monthly (new Expense / Income only) ──────────────────
+            if (widget.entryId == null && _canRepeat) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  ),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        secondary: Icon(Icons.event_repeat_rounded, color: cs.primary),
+                        title: const Text('Repeat monthly',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                          _repeatMonthly
+                              ? 'Every month on day ${_entryDate.day}'
+                              : 'Rent, salary, SIP, EMI, subscriptions',
+                        ),
+                        value: _repeatMonthly,
+                        onChanged: (v) => setState(() => _repeatMonthly = v),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      if (_repeatMonthly)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<String>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: 'auto',
+                                  icon: Icon(Icons.bolt_rounded),
+                                  label: Text('Auto-add'),
+                                ),
+                                ButtonSegment(
+                                  value: 'remind',
+                                  icon: Icon(Icons.notifications_active_outlined),
+                                  label: Text('Remind me'),
+                                ),
+                              ],
+                              selected: {_repeatMode},
+                              onSelectionChanged: (s) => setState(() => _repeatMode = s.first),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -693,6 +875,47 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+// ─── Account selector ─────────────────────────────────────────────────────────
+
+/// Picks the bank / cash account this transaction belongs to. Income adds to
+/// that account's balance and expenses reduce it (existing balance rules).
+class _AccountSelector extends ConsumerWidget {
+  const _AccountSelector({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const <AccountsTableData>[];
+    // Keep a value that is no longer active selectable, so editing an old
+    // entry never silently changes its account.
+    final known = value == null || accounts.any((a) => a.id == value);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: DropdownButtonFormField<String?>(
+        key: ValueKey('acct-$value-${accounts.length}'),
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Account',
+          prefixIcon: Icon(Icons.account_balance_wallet_outlined, color: cs.primary),
+          helperText: accounts.isEmpty ? 'Add a bank or cash account in More → Accounts' : null,
+        ),
+        items: [
+          const DropdownMenuItem<String?>(value: null, child: Text('No account')),
+          for (final a in accounts)
+            DropdownMenuItem<String?>(value: a.id, child: Text(a.name, overflow: TextOverflow.ellipsis)),
+          if (!known)
+            DropdownMenuItem<String?>(value: value, child: const Text('Inactive account')),
+        ],
+        onChanged: onChanged,
+      ),
     );
   }
 }
