@@ -9,6 +9,7 @@ import '../../../data/local/database.dart';
 import '../../reminders/reminder_scheduler.dart';
 import '../../transactions/receipts/receipt_store.dart';
 import '../providers/recurring_providers.dart';
+import '../../household/household_role.dart';
 
 /// Background tasks of the signed-in app shell:
 /// - runs the recurring auto-add generator when the shell opens, whenever the
@@ -67,6 +68,8 @@ class _RecurringLifecycleState extends ConsumerState<RecurringLifecycle>
 
   Future<void> _run() async {
     if (!mounted) return;
+    // Tier 2 #12: keep the household role current (offline keeps last known).
+    unawaited(ref.read(householdRoleProvider.notifier).refresh());
     await ref.read(recurringGeneratorProvider).run();
     if (!mounted) return;
     ref.read(reminderSettingsProvider); // loads saved settings (first time)

@@ -10,6 +10,7 @@ import '../../../data/local/database.dart';
 import '../../../domain/entities/entry.dart';
 import '../../transactions/providers/transactions_providers.dart';
 import '../providers/recurring_providers.dart';
+import '../../household/household_role.dart';
 
 /// Values used to pre-fill the editor (e.g. "Make recurring" from an entry).
 class RecurringPrefill {
@@ -78,6 +79,7 @@ class _RecurringRuleEditorScreenState
   String _mode = 'auto';
   String? _accountId;
   bool _saving = false;
+  String _initialSig = '';
 
   bool get _isEdit => widget.rule != null;
 
@@ -119,11 +121,18 @@ class _RecurringRuleEditorScreenState
             final accounts = await ref.read(activeAccountsProvider.future);
             if (mounted && _accountId == null && accounts.isNotEmpty) {
               setState(() => _accountId = accounts.first.id);
+              _initialSig = _signature(); // a default is not an edit
             }
           } catch (_) {}
         });
       }
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialSig.isEmpty) _initialSig = _signature();
   }
 
   @override
@@ -162,6 +171,10 @@ class _RecurringRuleEditorScreenState
   }
 
   Future<void> _save() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     final amount = _amountPaise;
     if (amount == null || amount <= 0) {
       AppFeedback.showWarning(context, 'Please enter an amount greater than zero.');
@@ -230,6 +243,30 @@ class _RecurringRuleEditorScreenState
     }
   }
 
+  String _signature() =>
+      '$_kind|$_categoryId|${_amountCtrl.text}|${_noteCtrl.text}|$_dayOfMonth|$_startDate|$_endDate|$_mode|$_accountId';
+
+  /// Android back / app-bar back: ask before throwing away unsaved edits.
+  Widget _guard(Widget child) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || _saving) return;
+          if (_signature() == _initialSig) {
+            Navigator.of(context).pop();
+            return;
+          }
+          final discard = await AppFeedback.showConfirmDialog(
+            context,
+            title: 'Discard changes?',
+            message: 'Your changes to this recurring item will be lost.',
+            confirmLabel: 'Discard',
+            isDestructive: true,
+          );
+          if (discard && mounted) Navigator.of(context).pop();
+        },
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -237,7 +274,7 @@ class _RecurringRuleEditorScreenState
     final categoryLabel =
         _categoryName ?? (_categoryId != null ? names[_categoryId] : null);
 
-    return Scaffold(
+    return _guard(Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Recurring' : 'New Recurring'),
         actions: [
@@ -417,7 +454,7 @@ class _RecurringRuleEditorScreenState
             ),
         ],
       ),
-    );
+    ));
   }
 
   DateTime _nextAfterEntry() {

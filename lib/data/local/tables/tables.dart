@@ -125,6 +125,8 @@ class SavingGoalsTable extends Table {
   IntColumn get targetPaise => integer().nullable()();
   IntColumn get monthlyBudgetPaise => integer().withDefault(const Constant(0))();
   DateTimeColumn get archivedAt => dateTime().nullable()();
+  /// Tier 2 (#10): optional date the user wants to reach targetPaise by.
+  DateTimeColumn get targetDate => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -155,6 +157,10 @@ class CreditCardsTable extends Table {
   TextColumn get name => text()();
   IntColumn get previousOutstandingPaise => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  /// Tier 2 (#9): annual interest rate in basis points (42% = 4200). Planner only.
+  IntColumn get annualRateBps => integer().nullable()();
+  /// Tier 2 (#9): minimum payment per month in paise. Planner only.
+  IntColumn get minPaymentPaise => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -330,6 +336,45 @@ class RecurringRulesTable extends Table {
   DateTimeColumn get processedThrough => dateTime().nullable()();
   TextColumn get processedDates => text().withDefault(const Constant('[]'))(); // JSON array of ISO date strings (unbounded)
   DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// --- Loans (Tier 2 #9: debt payoff planner) ---
+// Planner-only data: nothing here feeds the waterfall or account balances.
+class LoansTable extends Table {
+  @override
+  String get tableName => 'loans';
+
+  TextColumn get id => text()();
+  TextColumn get householdId => text()();
+  TextColumn get name => text()();
+  TextColumn get loanType => text().withDefault(const Constant('personal'))(); // home | vehicle | personal | education | gold | other
+  IntColumn get outstandingPaise => integer()(); // principal still owed
+  IntColumn get annualRateBps => integer()(); // 9.5% = 950
+  IntColumn get emiPaise => integer()(); // monthly instalment
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// --- Category rules (Tier 2 #11: auto-categorisation) ---
+// "If the note/description contains <pattern>, use <categoryId>".
+class CategoryRulesTable extends Table {
+  @override
+  String get tableName => 'category_rules';
+
+  TextColumn get id => text()();
+  TextColumn get householdId => text()();
+  TextColumn get pattern => text()(); // stored lower-case, trimmed
+  TextColumn get kind => text()(); // entry kind the rule applies to
+  TextColumn get categoryId => text()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 

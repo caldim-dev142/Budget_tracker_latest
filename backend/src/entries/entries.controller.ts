@@ -6,10 +6,11 @@ import { CreateEntryDto } from './dto/create-entry.dto';
 import { UpdateEntryDto } from './dto/update-entry.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
+import { HouseholdWriteGuard } from '../auth/guards/household-write.guard';
 
 @ApiTags('entries')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, HouseholdGuard)
+@UseGuards(JwtAuthGuard, HouseholdGuard, HouseholdWriteGuard)
 @Controller('entries')
 export class EntriesController {
   constructor(private readonly entriesService: EntriesService) {}

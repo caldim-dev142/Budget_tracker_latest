@@ -3,10 +3,11 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { PlanningService } from './planning.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
+import { HouseholdWriteGuard } from '../auth/guards/household-write.guard';
 
 @ApiTags('planning')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, HouseholdGuard)
+@UseGuards(JwtAuthGuard, HouseholdGuard, HouseholdWriteGuard)
 @Controller('planning')
 export class PlanningController {
   constructor(private readonly planningService: PlanningService) {}

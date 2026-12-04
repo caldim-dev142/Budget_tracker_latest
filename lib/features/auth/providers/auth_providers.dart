@@ -1077,6 +1077,24 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
     }
   }
 
+  /// Tier 2 #12: change a member's role to 'member' or 'viewer' (Owner only).
+  Future<void> setHouseholdMemberRole(String memberId, String role) async {
+    try {
+      final serverUrl = _ref.read(serverUrlProvider);
+      await _dio.patch('$serverUrl/households/members/$memberId/role', data: {'role': role});
+    } catch (e) {
+      debugPrint('setHouseholdMemberRole error: $e');
+      if (e is DioException && e.response?.statusCode == 404) {
+        throw Exception('The server does not support member roles yet. Please update the server.');
+      }
+      if (e is DioException && e.response?.data is Map) {
+        final msg = (e.response!.data as Map)['message'];
+        if (msg != null) throw Exception(msg.toString());
+      }
+      rethrow;
+    }
+  }
+
   /// Remove an individual member from household (Owner only)
   Future<void> removeHouseholdMember(String memberId) async {
     try {

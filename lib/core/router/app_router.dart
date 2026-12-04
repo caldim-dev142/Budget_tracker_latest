@@ -24,6 +24,10 @@ import '../../features/auth/providers/auth_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/recurring/presentation/recurring_lifecycle.dart';
 import '../../features/recurring/presentation/recurring_screen.dart';
+import '../../features/categorize/category_rules_screen.dart';
+import '../../features/debt/debt_planner_screen.dart';
+import '../../features/sms_capture/share_intake.dart';
+import '../../features/sms_capture/sms_capture_screen.dart';
 import '../../features/transactions/csv_import/csv_import_screen.dart';
 import '../../features/reminders/reminder_settings_screen.dart';
 import '../../features/networth/net_worth_screen.dart';
@@ -90,7 +94,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Main shell with bottom navigation
       ShellRoute(
         builder: (context, state, child) =>
-            NavShell(child: RecurringLifecycle(child: child)),
+            NavShell(child: RecurringLifecycle(child: ShareIntake(child: child))),
         routes: [
           GoRoute(
             path: '/dashboard',
@@ -104,6 +108,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: 'add',
                 builder: (_, state) => AddEntryScreen(
                   initialKind: state.uri.queryParameters['kind'],
+                  prefill: state.extra is EntryPrefill ? state.extra as EntryPrefill : null,
                 ),
               ),
               GoRoute(
@@ -186,6 +191,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/more/net-worth',
             builder: (_, __) => const NetWorthScreen(),
+          ),
+          GoRoute(
+            path: '/more/category-rules',
+            builder: (_, __) => const CategoryRulesScreen(),
+          ),
+          GoRoute(
+            path: '/more/debt-planner',
+            builder: (_, __) => const DebtPlannerScreen(),
+          ),
+          GoRoute(
+            path: '/more/sms-capture',
+            builder: (_, state) => SmsCaptureScreen(
+              initialText: state.extra is String ? state.extra as String : null,
+            ),
           ),
         ],
       ),

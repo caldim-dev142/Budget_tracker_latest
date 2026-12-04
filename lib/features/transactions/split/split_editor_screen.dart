@@ -10,6 +10,7 @@ import '../../../domain/entities/entry.dart';
 import '../../recurring/providers/recurring_providers.dart' show recurringCategoryNamesProvider;
 import '../providers/transactions_providers.dart';
 import 'split_service.dart';
+import '../../household/household_role.dart';
 
 /// Opens the split editor for the transaction [entryId] (anchor or any part).
 /// Returns true when the split was saved or removed.
@@ -55,6 +56,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
   String? _loadError;
   final List<_LineState> _lines = [];
   bool _saving = false;
+  String? _initialSig;
 
   @override
   void initState() {
@@ -94,6 +96,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
         // Fresh split: start with the full amount on the first part and an empty second part.
         _lines.add(_LineState());
       }
+      _initialSig = _signature();
     });
   }
 
@@ -103,6 +106,10 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
       _group?.anchor.kind == 'income' ? EntryKind.income : EntryKind.spending;
 
   Future<void> _save() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     final group = _group;
     if (group == null) return;
     final lines = [
@@ -129,6 +136,10 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
   }
 
   Future<void> _removeSplit() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     final group = _group;
     if (group == null) return;
     final ok = await AppFeedback.showConfirmDialog(
@@ -172,6 +183,29 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
     if (picked != null && mounted) setState(() => line.categoryId = picked);
   }
 
+  String _signature() => _lines.map((l) => '${l.entryId}:${l.categoryId}:${l.ctrl.text}').join('|');
+
+  /// Android back / app-bar back: ask before throwing away an unsaved split.
+  Widget _guard(Widget child) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || _saving) return;
+          if (_initialSig == null || _signature() == _initialSig) {
+            Navigator.of(context).pop();
+            return;
+          }
+          final discard = await AppFeedback.showConfirmDialog(
+            context,
+            title: 'Discard split changes?',
+            message: 'The transaction stays as it was.',
+            confirmLabel: 'Discard',
+            isDestructive: true,
+          );
+          if (discard && mounted) Navigator.of(context).pop();
+        },
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -195,7 +229,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
     final remaining = total - _allocated;
     final balanced = remaining == 0;
 
-    return Scaffold(
+    return _guard(Scaffold(
       appBar: AppBar(
         title: const Text('Split transaction'),
         actions: [
@@ -342,7 +376,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 

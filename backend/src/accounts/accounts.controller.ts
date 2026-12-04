@@ -3,11 +3,12 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AccountsService } from './accounts.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
+import { HouseholdWriteGuard } from '../auth/guards/household-write.guard';
 import { CreateAccountDto, UpdateAccountBalanceDto } from './dto/account.dto';
 
 @ApiTags('accounts')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, HouseholdGuard)
+@UseGuards(JwtAuthGuard, HouseholdGuard, HouseholdWriteGuard)
 @Controller('accounts')
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}

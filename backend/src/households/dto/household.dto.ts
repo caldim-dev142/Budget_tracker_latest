@@ -1,4 +1,4 @@
-import { IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength, Matches, IsIn } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { KeepRawValue } from '../../common/decorators/strict-type.decorator';
 
@@ -33,4 +33,12 @@ export class UpdateHouseholdDto {
   @MinLength(1)
   @MaxLength(100)
   name: string;
+}
+
+/** Tier 2 #12: body for PATCH /households/members/:memberId/role. */
+export class SetMemberRoleDto {
+  @ApiProperty({ enum: ['member', 'viewer'] })
+  @KeepRawValue()
+  @IsIn(['member', 'viewer'])
+  role: string;
 }

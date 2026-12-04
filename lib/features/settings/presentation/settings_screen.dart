@@ -1833,6 +1833,33 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
     }
   }
 
+  /// Tier 2 #12: owner switches a member between full Member and read-only Viewer.
+  Future<void> _handleChangeRole(String memberId, String memberName, String currentRole, String newRole) async {
+    if (newRole == currentRole) return;
+    final toViewer = newRole == 'viewer';
+    final confirmed = await AppFeedback.showConfirmDialog(
+      context,
+      title: toViewer ? 'Make "$memberName" a viewer?' : 'Give "$memberName" edit access?',
+      message: toViewer
+          ? 'Viewers can see everything in this household but cannot add, change or delete anything. '
+              'Changes already on their phone that have not synced will not be uploaded.'
+          : 'Members can add, edit and delete transactions, budgets and plans. '
+              'Only you can close months and manage people.',
+      confirmLabel: toViewer ? 'Make viewer' : 'Make member',
+      isDestructive: false,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await widget.ref.read(authStateNotifierProvider.notifier).setHouseholdMemberRole(memberId, newRole);
+      if (mounted) {
+        AppFeedback.showSuccess(context, '"$memberName" is now a ${toViewer ? 'viewer' : 'member'}.');
+        _loadHousehold();
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.showError(context, 'Could not change the role', error: e);
+    }
+  }
+
   Future<void> _handleRemoveMember(String memberId, String memberName) async {
     final confirmed = await AppFeedback.showConfirmDialog(
       context,
@@ -2098,13 +2125,35 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
                                             visualDensity: VisualDensity.compact,
                                           )
                                         : isOwner
-                                            ? IconButton(
-                                                icon: const Icon(Icons.person_remove_outlined, color: Colors.red, size: 20),
-                                                tooltip: 'Remove Member',
-                                                onPressed: () => _handleRemoveMember(mId, mName),
+                                            ? Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  PopupMenuButton<String>(
+                                                    tooltip: 'Change role',
+                                                    initialValue: mRole,
+                                                    onSelected: (r) => _handleChangeRole(mId, mName, mRole, r),
+                                                    itemBuilder: (_) => const [
+                                                      PopupMenuItem(value: 'member', child: Text('Member — can edit')),
+                                                      PopupMenuItem(value: 'viewer', child: Text('Viewer — view only')),
+                                                    ],
+                                                    child: Chip(
+                                                      label: Text(
+                                                        mRole == 'viewer' ? 'Viewer ▾' : 'Member ▾',
+                                                        style: const TextStyle(fontSize: 10),
+                                                      ),
+                                                      padding: EdgeInsets.zero,
+                                                      visualDensity: VisualDensity.compact,
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(Icons.person_remove_outlined, color: Colors.red, size: 20),
+                                                    tooltip: 'Remove Member',
+                                                    onPressed: () => _handleRemoveMember(mId, mName),
+                                                  ),
+                                                ],
                                               )
-                                            : const Chip(
-                                                label: Text('Member', style: TextStyle(fontSize: 10)),
+                                            : Chip(
+                                                label: Text(mRole == 'viewer' ? 'Viewer' : 'Member', style: const TextStyle(fontSize: 10)),
                                                 padding: EdgeInsets.zero,
                                                 visualDensity: VisualDensity.compact,
                                               ),

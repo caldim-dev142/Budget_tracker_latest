@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart' hide Column;
+import 'package:intl/intl.dart';
 
 import '../../../core/utils/money.dart';
 import '../../../core/utils/app_feedback.dart';
@@ -12,6 +13,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../data/local/database.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/services/sync_service.dart';
+import '../goal_plan.dart';
 
 const _uuid = Uuid();
 
@@ -139,6 +141,7 @@ class SavingScreen extends ConsumerWidget {
     final targetCtrl = TextEditingController();
     final monthlyCtrl = TextEditingController();
     String bucket = 'other_goals';
+    DateTime? targetDate;
 
     showDialog(
       context: context,
@@ -179,6 +182,11 @@ class SavingScreen extends ConsumerWidget {
                     prefixText: '₹ ',
                   ),
                 ),
+                const SizedBox(height: 4),
+                _TargetDateField(
+                  value: targetDate,
+                  onChanged: (d) => setState(() => targetDate = d),
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: monthlyCtrl,
@@ -211,6 +219,15 @@ class SavingScreen extends ConsumerWidget {
                     : ((double.tryParse(targetCtrl.text) ?? 0) * 100).round();
                 final monthlyPaise =
                     ((double.tryParse(monthlyCtrl.text) ?? 0) * 100).round();
+                final dateError = _validateTargetDate(
+                  targetDate: targetDate,
+                  targetPaise: targetPaise,
+                  previous: null,
+                );
+                if (dateError != null) {
+                  AppFeedback.showWarning(context, dateError);
+                  return;
+                }
 
                 final db = ref.read(appDatabaseProvider);
                 final auth = ref.read(authStateProvider).valueOrNull;
@@ -226,6 +243,7 @@ class SavingScreen extends ConsumerWidget {
                         ? const Value.absent()
                         : Value(targetPaise),
                     monthlyBudgetPaise: Value(monthlyPaise),
+                    targetDate: Value(targetDate),
                   ),
                 );
 
@@ -276,8 +294,8 @@ class SavingScreen extends ConsumerWidget {
 
 
 
-    
     String bucket = goal.bucket;
+    DateTime? targetDate = goal.targetDate?.toLocal();
 
     showDialog(
       context: context,
@@ -318,6 +336,11 @@ class SavingScreen extends ConsumerWidget {
                     prefixText: '₹ ',
                   ),
                 ),
+                const SizedBox(height: 4),
+                _TargetDateField(
+                  value: targetDate,
+                  onChanged: (d) => setState(() => targetDate = d),
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: monthlyCtrl,
@@ -350,6 +373,15 @@ class SavingScreen extends ConsumerWidget {
                     : ((double.tryParse(targetCtrl.text) ?? 0) * 100).round();
                 final monthlyPaise =
                     ((double.tryParse(monthlyCtrl.text) ?? 0) * 100).round();
+                final dateError = _validateTargetDate(
+                  targetDate: targetDate,
+                  targetPaise: targetPaise,
+                  previous: goal.targetDate?.toLocal(),
+                );
+                if (dateError != null) {
+                  AppFeedback.showWarning(context, dateError);
+                  return;
+                }
 
                 final db = ref.read(appDatabaseProvider);
 
@@ -357,10 +389,11 @@ class SavingScreen extends ConsumerWidget {
                     .write(SavingGoalsTableCompanion(
                       name: Value(name),
                       bucket: Value(bucket),
-                      targetPaise: targetPaise == null
-                          ? const Value.absent()
-                          : Value(targetPaise),
+                      // Clearing the field now really removes the target
+                      // (previously the old target silently stayed).
+                      targetPaise: Value(targetPaise),
                       monthlyBudgetPaise: Value(monthlyPaise),
+                      targetDate: Value(targetDate),
                     ));
 
                 ref.read(syncServiceProvider).triggerSync();
@@ -376,6 +409,175 @@ class SavingScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+// ─── Target date (Tier 2 #10) ────────────────────────────────────────────────
+
+final _monthYear = DateFormat('MMM yyyy');
+
+/// Returns a user-facing problem with the chosen target date, or null if OK.
+/// [previous] is the date already saved on the goal: an existing overdue date
+/// may be kept so the user can still edit other fields.
+String? _validateTargetDate({
+  required DateTime? targetDate,
+  required int? targetPaise,
+  required DateTime? previous,
+}) {
+  if (targetDate == null) return null;
+  if (targetPaise == null || targetPaise <= 0) {
+    return 'Add a target amount to use a target date.';
+  }
+  final now = DateTime.now();
+  final unchanged = previous != null &&
+      previous.year == targetDate.year &&
+      previous.month == targetDate.month &&
+      previous.day == targetDate.day;
+  if (!unchanged && monthsInclusive(now, targetDate) <= 0) {
+    return 'Target date must be this month or later.';
+  }
+  return null;
+}
+
+class _TargetDateField extends StatelessWidget {
+  const _TargetDateField({required this.value, required this.onChanged});
+
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.event_rounded, color: cs.primary),
+      title: Text(value == null ? 'Target date (optional)' : 'Reach by ${DateFormat('d MMM yyyy').format(value!)}'),
+      subtitle: value == null ? const Text('See how much to save each month') : null,
+      trailing: value == null
+          ? null
+          : IconButton(
+              tooltip: 'Clear target date',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => onChanged(null),
+            ),
+      onTap: () async {
+        final now = DateTime.now();
+        final first = DateTime(now.year, now.month, 1);
+        final current = value;
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: current != null && !current.isBefore(first)
+              ? current
+              : DateTime(now.year + 1, now.month, now.day.clamp(1, 28)),
+          firstDate: current != null && current.isBefore(first) ? current : first,
+          lastDate: DateTime(now.year + 60, 12, 31),
+          helpText: 'Reach this goal by',
+        );
+        // Noon avoids the date shifting a day when converted to/from UTC.
+        if (picked != null) onChanged(DateTime(picked.year, picked.month, picked.day, 12));
+      },
+    );
+  }
+}
+
+/// "Needs ₹X/month until Mar 2028" line under a goal's progress bar.
+class _GoalPlanLine extends ConsumerWidget {
+  const _GoalPlanLine({required this.goal, required this.savedPaise});
+
+  final SavingGoalsTableData goal;
+  final int savedPaise;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final plan = planGoal(
+      targetPaise: goal.targetPaise,
+      savedPaise: savedPaise,
+      monthlyBudgetPaise: goal.monthlyBudgetPaise,
+      targetDate: goal.targetDate?.toLocal(),
+      now: DateTime.now(),
+    );
+
+    String message;
+    Color color = cs.onSurfaceVariant;
+    IconData icon = Icons.info_outline_rounded;
+    bool offerAdopt = false;
+
+    switch (plan.status) {
+      case GoalPlanStatus.noTarget:
+        return const SizedBox.shrink();
+      case GoalPlanStatus.reached:
+        message = 'Goal reached';
+        color = Colors.green.shade700;
+        icon = Icons.check_circle_rounded;
+      case GoalPlanStatus.noDate:
+        message = plan.projectedFinish == null
+            ? 'Set a monthly budget or a target date to see when you\'ll reach this.'
+            : 'At this monthly budget you\'ll reach it by ${_monthYear.format(plan.projectedFinish!)}.';
+      case GoalPlanStatus.overdue:
+        message = 'Target date has passed with ${MoneyFormatter.formatCompact(Money(plan.remainingPaise))} still to go. Edit the goal to pick a new date.';
+        color = cs.error;
+        icon = Icons.warning_amber_rounded;
+      case GoalPlanStatus.onTrack:
+        message = 'On track: needs ${MoneyFormatter.formatCompact(Money(plan.neededPerMonthPaise!))}/month until ${_monthYear.format(goal.targetDate!.toLocal())}.';
+        color = Colors.green.shade700;
+        icon = Icons.trending_up_rounded;
+      case GoalPlanStatus.behind:
+        final months = plan.monthsLeft!;
+        message = 'Needs ${MoneyFormatter.formatCompact(Money(plan.neededPerMonthPaise!))}/month for $months month${months == 1 ? '' : 's'} '
+            '(including this one) to reach it by ${_monthYear.format(goal.targetDate!.toLocal())}.'
+            '${plan.projectedFinish != null ? ' At your current budget: ${_monthYear.format(plan.projectedFinish!)}.' : ''}';
+        color = Colors.orange.shade800;
+        icon = Icons.schedule_rounded;
+        offerAdopt = true;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(message, style: text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+          if (offerAdopt)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => _adopt(context, ref, plan.neededPerMonthPaise!),
+                child: Text('Set monthly budget to ${MoneyFormatter.formatCompact(Money(plan.neededPerMonthPaise!))}'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _adopt(BuildContext context, WidgetRef ref, int paise) async {
+    final amount = MoneyFormatter.formatCompact(Money(paise));
+    final ok = await AppFeedback.showConfirmDialog(
+      context,
+      title: 'Change monthly budget?',
+      message: '"${goal.name}" monthly budget will change from '
+          '${MoneyFormatter.formatCompact(Money(goal.monthlyBudgetPaise))} to $amount. '
+          'This changes your saving plan from now on; past months are not touched.',
+      confirmLabel: 'Change',
+      isDestructive: false,
+    );
+    if (!ok) return;
+    final db = ref.read(appDatabaseProvider);
+    await (db.update(db.savingGoalsTable)..where((g) => g.id.equals(goal.id)))
+        .write(SavingGoalsTableCompanion(monthlyBudgetPaise: Value(paise)));
+    ref.read(syncServiceProvider).triggerSync();
+    if (context.mounted) AppFeedback.showSuccess(context, 'Monthly budget set to $amount.');
   }
 }
 
@@ -530,6 +732,7 @@ class _GoalCard extends ConsumerWidget {
                             fontWeight: FontWeight.w500,
                           ),
                     ),
+                    _GoalPlanLine(goal: goal, savedPaise: lifetimePaise),
                   ] else ...[
                     const SizedBox(height: 6),
                     Text(

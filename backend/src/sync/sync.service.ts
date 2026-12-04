@@ -20,7 +20,10 @@ import {
   SyncDeletionDto,
   SyncDeletableEntity,
   SyncRecurringRuleDto,
+  SyncCategoryRuleDto,
+  SyncLoanDto,
 } from './dto/sync-batch.dto';
+import { incomingWins, categoryRuleData, loanData, categoryRuleToPull, loanToPull } from './tier2-sync';
 
 /** Tombstone key helper: `${entity}:${id}`. */
 const tombKey = (entity: string, id: string) => `${entity}:${id}`;
@@ -333,6 +336,8 @@ export class SyncService {
     let deletionsToApply: Array<{ del: SyncDeletionDto; isOwner: boolean; shouldTombstone: boolean }> = [];
     let deletionsApplied = 0;
     const recurringRulesToUpsert: SyncRecurringRuleDto[] = [];
+    const categoryRulesToUpsert: SyncCategoryRuleDto[] = [];
+    const loansToUpsert: SyncLoanDto[] = [];
 
     try {
       // Deletions (tombstones) are loaded and validated
@@ -876,6 +881,30 @@ export class SyncService {
         }
       }
 
+      // 15. Tier 2: category rules + loans — reject rows owned by another household.
+      if (dto.categoryRules && dto.categoryRules.length > 0) {
+        const existing = await findManyBatch((this.prisma as any).categoryRule, dto.categoryRules.map((r) => r.id));
+        const owner = new Map<string, string>(existing.map((r: any) => [r.id, r.householdId]));
+        for (const r of dto.categoryRules) {
+          const h = owner.get(r.id);
+          if (h && h !== householdId) {
+            throw new ForbiddenException(`Category rule ${r.id} belongs to a different household.`);
+          }
+          categoryRulesToUpsert.push(r);
+        }
+      }
+      if (dto.loans && dto.loans.length > 0) {
+        const existing = await findManyBatch((this.prisma as any).loan, dto.loans.map((l) => l.id));
+        const owner = new Map<string, string>(existing.map((l: any) => [l.id, l.householdId]));
+        for (const l of dto.loans) {
+          const h = owner.get(l.id);
+          if (h && h !== householdId) {
+            throw new ForbiddenException(`Loan ${l.id} belongs to a different household.`);
+          }
+          loansToUpsert.push(l);
+        }
+      }
+
       const phase1DurationMs = Date.now() - phase1StartTime;
       console.log(
         `[SyncService.syncBatch] PHASE 1 completed in ${phase1DurationMs}ms for household ${householdId}. ` +
@@ -973,11 +1002,18 @@ export class SyncService {
               name: c.name,
               previousOutstandingPaise: Math.round(Number(c.previousOutstandingPaise ?? 0)),
               isActive: c.isActive ?? true,
+              ...(c.annualRateBps != null ? { annualRateBps: c.annualRateBps } : {}),
+              ...(c.minPaymentPaise != null ? { minPaymentPaise: Math.round(Number(c.minPaymentPaise)) } : {}),
             },
             update: {
               name: c.name,
               previousOutstandingPaise: Math.round(Number(c.previousOutstandingPaise ?? 0)),
               isActive: c.isActive ?? true,
+              // Older app versions don't send these: leave the stored value alone.
+              ...(c.annualRateBps !== undefined ? { annualRateBps: c.annualRateBps } : {}),
+              ...(c.minPaymentPaise !== undefined
+                ? { minPaymentPaise: c.minPaymentPaise != null ? Math.round(Number(c.minPaymentPaise)) : null }
+                : {}),
             },
           });
         }
@@ -1074,6 +1110,7 @@ export class SyncService {
               targetPaise: g.targetPaise != null ? Math.round(Number(g.targetPaise)) : null,
               monthlyBudgetPaise: Math.round(Number(g.monthlyBudgetPaise ?? 0)),
               archivedAt: g.archivedAt ? new Date(g.archivedAt) : null,
+              ...(g.targetDate ? { targetDate: new Date(g.targetDate) } : {}),
             },
             update: {
               bucket: g.bucket,
@@ -1081,6 +1118,8 @@ export class SyncService {
               targetPaise: g.targetPaise != null ? Math.round(Number(g.targetPaise)) : null,
               monthlyBudgetPaise: Math.round(Number(g.monthlyBudgetPaise ?? 0)),
               archivedAt: g.archivedAt ? new Date(g.archivedAt) : null,
+              // Older app versions don't send targetDate: keep what is stored.
+              ...(g.targetDate !== undefined ? { targetDate: g.targetDate ? new Date(g.targetDate) : null } : {}),
             },
           });
         }
@@ -1244,6 +1283,26 @@ export class SyncService {
             });
           }
         }
+
+        // 17. Tier 2 — category rules + loans, last-write-wins on updatedAt.
+        if (categoryRulesToUpsert.length > 0) {
+          const rows = await findManyBatch(tx.categoryRule, categoryRulesToUpsert.map((r) => r.id));
+          const byId = new Map<string, any>(rows.map((row: any) => [row.id, row]));
+          for (const r of categoryRulesToUpsert) {
+            if (!incomingWins(byId.get(r.id), r.updatedAt)) continue;
+            const data = categoryRuleData(householdId, r);
+            await tx.categoryRule.upsert({ where: { id: r.id }, create: { id: r.id, ...data }, update: data });
+          }
+        }
+        if (loansToUpsert.length > 0) {
+          const rows = await findManyBatch(tx.loan, loansToUpsert.map((l) => l.id));
+          const byId = new Map<string, any>(rows.map((row: any) => [row.id, row]));
+          for (const l of loansToUpsert) {
+            if (!incomingWins(byId.get(l.id), l.updatedAt)) continue;
+            const data = loanData(householdId, l);
+            await tx.loan.upsert({ where: { id: l.id }, create: { id: l.id, ...data }, update: data });
+          }
+        }
       });
 
       const phase2DurationMs = Date.now() - phase2StartTime;
@@ -1269,6 +1328,8 @@ export class SyncService {
       reserveLines: reserveLinesToUpsert.length,
       annualTargets: annualTargetsToUpsert.length,
       recurringRules: recurringRulesToUpsert.length,
+      categoryRules: categoryRulesToUpsert.length,
+      loans: loansToUpsert.length,
       entries: entriesResult,
       deletions: deletionsApplied,
       syncedAt: new Date(),
@@ -1384,6 +1445,16 @@ export class SyncService {
       }),
     ]);
 
+    // Tier 2: soft-deleted rows included so deletions reach other devices.
+    const [categoryRules, loans] = await Promise.all([
+      (this.prisma as any).categoryRule?.findMany
+        ? (this.prisma as any).categoryRule.findMany({ where: { householdId } })
+        : Promise.resolve([]),
+      (this.prisma as any).loan?.findMany
+        ? (this.prisma as any).loan.findMany({ where: { householdId } })
+        : Promise.resolve([]),
+    ]);
+
     const deletedRecords: Record<string, string[]> = {};
     for (const key of Object.values(PULL_KEY_BY_ENTITY)) deletedRecords[key] = [];
     for (const t of tombstones) {
@@ -1400,6 +1471,7 @@ export class SyncService {
       creditCards: creditCards.map((c) => ({
         ...c,
         previousOutstandingPaise: Number(c.previousOutstandingPaise),
+        minPaymentPaise: c.minPaymentPaise != null ? Number(c.minPaymentPaise) : null,
       })),
       cardTransactions: cardTransactions.map((t) => ({
         ...t,
@@ -1423,6 +1495,7 @@ export class SyncService {
         targetPaise: g.targetPaise != null ? Number(g.targetPaise) : null,
         monthlyBudgetPaise: Number(g.monthlyBudgetPaise),
         archivedAt: g.archivedAt ? g.archivedAt.toISOString() : null,
+        targetDate: g.targetDate ? g.targetDate.toISOString() : null,
       })),
       goalContributions: goalContributions.map((gc) => ({
         ...gc,
@@ -1478,6 +1551,8 @@ export class SyncService {
         createdAt: r.createdAt.toISOString(),
         deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
       })),
+      categoryRules: (categoryRules as any[]).map(categoryRuleToPull),
+      loans: (loans as any[]).map(loanToPull),
       entries: entries.map((e) => ({
         ...e,
         amountPaise: Number(e.amountPaise),

@@ -12,6 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { AuthService } from '../auth/auth.service';
 import { seedCategories } from '../categories/categories-seed.data';
 import { buildSystemCategoriesForHousehold } from '../categories/categories-system.data';
+import { roleOf, ASSIGNABLE_ROLES } from './household-role';
 
 @Injectable()
 export class HouseholdsService {
@@ -197,6 +198,9 @@ export class HouseholdsService {
         where: { id: user.id },
         data: { household_id: household.id },
       });
+      // Tier 2 #12: new joiners start as full members (a role from a previous
+      // household never carries over); the owner can change it later.
+      await tx.user.update({ where: { id: user.id }, data: { householdRole: 'member' } as any });
     });
 
     const tokens = await this.authService.issueTokens(user.id, household.id);
@@ -267,8 +271,41 @@ export class HouseholdsService {
         name: household.name,
         ownerId: household.ownerId,
         isOwner: household.ownerId === user.id,
+        myRole: roleOf(user as any, household),
         members,
       },
+    };
+  }
+
+  /**
+   * Tier 2 #12: owner changes a member's role ('member' | 'viewer').
+   */
+  async setMemberRole(userId: string, memberId: string, role: string) {
+    if (!(ASSIGNABLE_ROLES as readonly string[]).includes(role)) {
+      throw new BadRequestException("Role must be 'member' or 'viewer'.");
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.household_id) {
+      throw new NotFoundException('You do not belong to any household.');
+    }
+    const household = await this.prisma.household.findUnique({ where: { id: user.household_id } });
+    if (!household) {
+      throw new NotFoundException('Household not found.');
+    }
+    if (household.ownerId !== user.id) {
+      throw new ForbiddenException('Only the household owner can change member roles.');
+    }
+    if (memberId === household.ownerId) {
+      throw new BadRequestException("The owner's role cannot be changed.");
+    }
+    const target = await this.prisma.user.findUnique({ where: { id: memberId } });
+    if (!target || target.household_id !== household.id) {
+      throw new NotFoundException('User is not a member of this household.');
+    }
+    await this.prisma.user.update({ where: { id: memberId }, data: { householdRole: role } as any });
+    return {
+      success: true,
+      member: { id: target.id, displayName: target.displayName, role },
     };
   }
 
@@ -364,6 +401,12 @@ export class HouseholdsService {
       await tx.plannedBill.deleteMany({ where: { householdId: targetHouseholdId } });
       await tx.reserveLine.deleteMany({ where: { householdId: targetHouseholdId } });
       await tx.annual_targets.deleteMany({ where: { household_id: targetHouseholdId } });
+      // Tables added later (recurring rules, Tier 2, invites): FK RESTRICT would
+      // otherwise block deleting the household.
+      await (tx as any).recurringRule?.deleteMany?.({ where: { householdId: targetHouseholdId } });
+      await (tx as any).categoryRule?.deleteMany?.({ where: { householdId: targetHouseholdId } });
+      await (tx as any).loan?.deleteMany?.({ where: { householdId: targetHouseholdId } });
+      await (tx as any).householdInvite?.deleteMany?.({ where: { householdId: targetHouseholdId } });
 
       // 3. Delete the household itself
       await tx.household.delete({
@@ -434,15 +477,15 @@ export class HouseholdsService {
   private async getHouseholdMembers(householdId: string, ownerId: string) {
     const users = await this.prisma.user.findMany({
       where: { household_id: householdId },
-      select: { id: true, email: true, displayName: true },
+      select: { id: true, email: true, displayName: true, householdRole: true } as any,
       orderBy: { createdAt: 'asc' },
     });
 
-    return users.map((u) => ({
+    return (users as any[]).map((u) => ({
       id: u.id,
       email: u.email,
       displayName: u.displayName,
-      role: u.id === ownerId ? 'owner' : 'member',
+      role: roleOf(u, { ownerId }),
     }));
   }
 

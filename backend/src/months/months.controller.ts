@@ -3,11 +3,12 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MonthsService } from './months.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
+import { HouseholdWriteGuard, HouseholdOwnerGuard } from '../auth/guards/household-write.guard';
 import { YearMonthPipe } from '../common/pipes/year-month.pipe';
 
 @ApiTags('months')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, HouseholdGuard)
+@UseGuards(JwtAuthGuard, HouseholdGuard, HouseholdWriteGuard)
 @Controller('months')
 export class MonthsController {
   constructor(private readonly monthsService: MonthsService) {}
@@ -19,6 +20,7 @@ export class MonthsController {
   }
 
   @Post('close')
+  @UseGuards(HouseholdOwnerGuard)
   @ApiOperation({ summary: 'Close a month and execute rollover' })
   closeMonth(
     @Req() req: any,
@@ -40,6 +42,7 @@ export class MonthsController {
   }
 
   @Post('reopen')
+  @UseGuards(HouseholdOwnerGuard)
   @ApiOperation({ summary: 'Reopen a previously closed month (idempotent)' })
   reopenMonth(@Req() req: any, @Query('yearMonth', YearMonthPipe) yearMonth: string) {
     return this.monthsService.reopenMonth(req.user.householdId, yearMonth);

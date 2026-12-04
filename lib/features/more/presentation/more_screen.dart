@@ -10,6 +10,7 @@ import '../../../domain/engine/waterfall.dart';
 import '../../../domain/entities/month_snapshot.dart';
 import '../../../core/utils/money.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../household/household_role.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_feedback.dart';
 
@@ -78,6 +79,27 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         icon: Icons.upload_file_rounded,
         color: Colors.cyan.shade700,
         path: '/more/import-csv',
+      ),
+      _MoreItem(
+        title: 'Add from bank SMS',
+        subtitle: 'Paste or share a bank / UPI message',
+        icon: Icons.sms_outlined,
+        color: Colors.lightBlue.shade700,
+        path: '/more/sms-capture',
+      ),
+      _MoreItem(
+        title: 'Auto-categorise',
+        subtitle: 'Rules like "swiggy" → Food',
+        icon: Icons.auto_awesome_outlined,
+        color: Colors.amber.shade800,
+        path: '/more/category-rules',
+      ),
+      _MoreItem(
+        title: 'Debt Payoff Planner',
+        subtitle: 'Cards & loans: when you\'ll be debt-free',
+        icon: Icons.trending_down_rounded,
+        color: Colors.red.shade400,
+        path: '/more/debt-planner',
       ),
       _MoreItem(
         title: 'Borrow & Lending',
@@ -248,6 +270,22 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   }
 
   Future<void> _showMonthCloseDialog(bool isClosed) async {
+    // Tier 2 #12: only the household owner closes / reopens months.
+    final role = ref.read(householdRoleProvider);
+    if (!role.isOwner) {
+      await showDialog<void>(
+        context: context,
+        builder: (dCtx) => AlertDialog(
+          title: Text(isClosed ? 'Re-open month' : 'Close month'),
+          content: Text(
+            'Only the household owner can ${isClosed ? 're-open' : 'close'} a month. '
+            'You are a ${role.label.toLowerCase()} of this household.',
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('OK'))],
+        ),
+      );
+      return;
+    }
     if (isClosed) {
       final confirm = await AppFeedback.showConfirmDialog(
         context,
