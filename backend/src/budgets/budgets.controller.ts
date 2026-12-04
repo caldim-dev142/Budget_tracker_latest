@@ -5,10 +5,11 @@ import { BudgetsService } from './budgets.service';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
+import { HouseholdWriteGuard } from '../auth/guards/household-write.guard';
 
 @ApiTags('budgets')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, HouseholdGuard)
+@UseGuards(JwtAuthGuard, HouseholdGuard, HouseholdWriteGuard)
 @Controller('budgets')
 export class BudgetsController {
   constructor(private readonly budgetsService: BudgetsService) {}

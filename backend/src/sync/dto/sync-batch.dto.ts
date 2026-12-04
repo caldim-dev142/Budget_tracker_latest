@@ -12,6 +12,7 @@ import {
   Min,
   Max,
   ArrayMaxSize,
+  Length,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateEntryDto } from '../../entries/dto/create-entry.dto';
@@ -87,6 +88,19 @@ export class SyncCreditCardDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** Tier 2 #9: annual interest in basis points (42% = 4200). Planner only. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(20000)
+  annualRateBps?: number | null;
+
+  /** Tier 2 #9: minimum monthly payment in paise. Planner only. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  minPaymentPaise?: number | null;
 }
 
 export class SyncCardTransactionDto {
@@ -177,6 +191,11 @@ export class SyncSavingGoalDto {
   @IsOptional()
   @IsDateString()
   archivedAt?: string | null;
+
+  /** Tier 2 #10: date the goal should be reached by. */
+  @IsOptional()
+  @IsDateString()
+  targetDate?: string | null;
 }
 
 export class SyncGoalContributionDto {
@@ -344,6 +363,67 @@ export class SyncRecurringRuleDto {
   deletedAt?: string | null;
 }
 
+/** Tier 2 #11: auto-categorisation rule. Soft-deleted rows carry deletedAt. */
+export class SyncCategoryRuleDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  @Length(1, 60)
+  pattern: string;
+
+  @IsIn(['spending', 'income'])
+  kind: string;
+
+  @IsString()
+  categoryId: string;
+
+  @IsDateString()
+  updatedAt: string;
+
+  @IsOptional()
+  @IsDateString()
+  deletedAt?: string | null;
+}
+
+/** Tier 2 #9: loan for the debt payoff planner. Planner-only data. */
+export class SyncLoanDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  @Length(1, 100)
+  name: string;
+
+  @IsOptional()
+  @IsIn(['home', 'vehicle', 'personal', 'education', 'gold', 'other'])
+  loanType?: string;
+
+  @IsInt()
+  @Min(0)
+  outstandingPaise: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(20000)
+  annualRateBps: number;
+
+  @IsInt()
+  @Min(0)
+  emiPaise: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsDateString()
+  updatedAt: string;
+
+  @IsOptional()
+  @IsDateString()
+  deletedAt?: string | null;
+}
+
 /** A record deleted on the device. Applied server-side and recorded as a tombstone. */
 export class SyncDeletionDto {
   @IsIn(SYNC_DELETABLE_ENTITIES as unknown as string[])
@@ -454,6 +534,20 @@ export class SyncBatchDto {
   @ValidateNested({ each: true })
   @Type(() => SyncRecurringRuleDto)
   recurringRules?: SyncRecurringRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2000)
+  @ValidateNested({ each: true })
+  @Type(() => SyncCategoryRuleDto)
+  categoryRules?: SyncCategoryRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => SyncLoanDto)
+  loans?: SyncLoanDto[];
 }
 
 export class SyncAnnualTargetDto {

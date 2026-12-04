@@ -16,6 +16,7 @@ import '../../../core/utils/category_icons.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../providers/transactions_providers.dart';
+import '../../household/household_role.dart';
 
 /// S4 — Transactions list (doc 09 S4).
 /// MonthSwitcher + segmented filter + grouped-by-day list + search + delete.
@@ -275,7 +276,18 @@ class _EntriesList extends ConsumerWidget {
           items.add(entry);
         }
 
-        return ListView.builder(
+        // Transactions recorded without an account don't change any account
+        // balance, which makes month-close reconciliation fail. Offer a fix.
+        final noAccount = filter == null
+            ? list
+                .where((e) =>
+                    e.accountId == null &&
+                    e.cardId == null &&
+                    accountMovingKinds.contains(e.kind))
+                .toList()
+            : const <EntriesTableData>[];
+
+        final listView = ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
           itemCount: items.length,
           itemBuilder: (context, idx) {
@@ -304,6 +316,13 @@ class _EntriesList extends ConsumerWidget {
               ),
             );
           },
+        );
+        if (noAccount.isEmpty) return listView;
+        return Column(
+          children: [
+            _NoAccountBanner(entries: noAccount),
+            Expanded(child: listView),
+          ],
         );
       },
     );
@@ -373,6 +392,10 @@ class _EntryTile extends ConsumerWidget {
         child: Icon(Icons.delete_outline_rounded, color: cs.onErrorContainer, size: 24),
       ),
       confirmDismiss: (_) async {
+        if (!ref.read(householdRoleProvider).canEdit) {
+          AppFeedback.showWarning(context, 'You have view-only access to this household.');
+          return false;
+        }
         return AppFeedback.showConfirmDialog(
           context,
           title: 'Delete Entry',
@@ -505,3 +528,109 @@ final _categoriesMapProvider = StreamProvider<Map<String, String>>((ref) {
     return map;
   });
 });
+
+// ─── "No account" fix banner ──────────────────────────────────────────────────
+
+class _NoAccountBanner extends ConsumerStatefulWidget {
+  const _NoAccountBanner({required this.entries});
+  final List<EntriesTableData> entries;
+
+  @override
+  ConsumerState<_NoAccountBanner> createState() => _NoAccountBannerState();
+}
+
+class _NoAccountBannerState extends ConsumerState<_NoAccountBanner> {
+  bool _busy = false;
+
+  Future<void> _assign() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
+    final closed = ref.read(isCurrentMonthClosedProvider).valueOrNull ?? false;
+    if (closed) {
+      AppFeedback.showWarning(context, 'This month is closed. Reopen it from More, then assign accounts.');
+      return;
+    }
+    final accounts = await ref.read(activeAccountsProvider.future);
+    if (!mounted) return;
+    if (accounts.isEmpty) {
+      AppFeedback.showWarning(context, 'Add a bank or cash account first (More → Accounts).');
+      return;
+    }
+    final n = widget.entries.length;
+    final chosen = await showDialog<AccountsTableData>(
+      context: context,
+      builder: (dCtx) => SimpleDialog(
+        title: Text('Assign $n transaction${n == 1 ? '' : 's'} to'),
+        children: [
+          for (final a in accounts)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dCtx, a),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(a.name, style: const TextStyle(fontSize: 16)),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Text(
+              'Income will be added to this account and spending, protection and saving taken from it. '
+              'You can still change any single transaction later.',
+              style: TextStyle(fontSize: 12, color: Theme.of(dCtx).colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final count = await assignAccountToEntries(db, [for (final e in widget.entries) e.id], chosen.id);
+      ref.read(syncServiceProvider).triggerSync();
+      if (mounted) AppFeedback.showSuccess(context, '$count transaction${count == 1 ? '' : 's'} linked to ${chosen.name}');
+    } catch (e) {
+      if (mounted) AppFeedback.showError(context, 'Could not assign the account', error: e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final n = widget.entries.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: Colors.amber.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.account_balance_wallet_outlined, color: Colors.amber),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '$n transaction${n == 1 ? '' : 's'} this month ${n == 1 ? 'has' : 'have'} no account, '
+                'so account balances don\'t match your plan.',
+                style: TextStyle(fontSize: 12.5, color: cs.onSurface),
+              ),
+            ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(10),
+                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else
+              TextButton(onPressed: _assign, child: const Text('Assign')),
+          ],
+        ),
+      ),
+    );
+  }
+}

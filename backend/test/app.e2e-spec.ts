@@ -27,6 +27,13 @@ describe('HTTP e2e (mocked services)', () => {
   const ok = () => jest.fn().mockResolvedValue({});
   const accountsService = { findAll: ok(), createAccount: ok(), updateBalance: ok() };
   const householdsService = { create: ok(), join: ok(), findMe: ok(), updateName: ok(), removeMember: ok(), deleteHousehold: ok() };
+  // Tier 2 #12: HouseholdWriteGuard looks up the caller's role.
+  let currentRole: 'member' | 'viewer' = 'member';
+  const prismaMock = {
+    user: {
+      findUnique: jest.fn(async () => ({ id: 'u1', householdRole: currentRole, household: { ownerId: 'owner-1' } })),
+    },
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -36,6 +43,7 @@ describe('HTTP e2e (mocked services)', () => {
         { provide: BudgetsService, useValue: budgetsService },
         { provide: AccountsService, useValue: accountsService },
         { provide: HouseholdsService, useValue: householdsService },
+        { provide: 'PRISMA', useValue: prismaMock },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -49,7 +57,22 @@ describe('HTTP e2e (mocked services)', () => {
     await app.getHttpAdapter().getInstance().ready();
   });
   afterAll(async () => app.close());
-  beforeEach(() => { currentUser = { userId: 'u1', householdId: 'hh-A' }; jest.clearAllMocks(); });
+  beforeEach(() => { currentUser = { userId: 'u1', householdId: 'hh-A' }; currentRole = 'member'; jest.clearAllMocks(); });
+
+  it('a household viewer can read but every write is refused (403 VIEW_ONLY)', async () => {
+    currentRole = 'viewer';
+    let res = await app.inject({ method: 'GET', url: '/budgets?yearMonth=2026-09' });
+    expect(res.statusCode).toBe(200);
+    res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 'Main', type: 'cash', balancePaise: 0 } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('VIEW_ONLY');
+    expect(accountsService.createAccount).not.toHaveBeenCalled();
+  });
+
+  it('a member can write', async () => {
+    const res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 'Main', type: 'cash', balancePaise: 0 } });
+    expect(res.statusCode).toBe(201);
+  });
 
   it('POST /auth/refresh rejects a missing token (400) and passes the raw token through', async () => {
     let res = await app.inject({ method: 'POST', url: '/auth/refresh', payload: { userId: 'u1' } });

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/widgets/pressable_scale.dart';
+import '../../features/household/household_role.dart';
 
 /// Bottom navigation shell wrapping all main screens (doc 09).
 /// Tab order: Dashboard · Transactions · Budget · Reports · More
@@ -32,8 +34,8 @@ class NavShell extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: child,
-      floatingActionButton: selectedIndex == 0 ? _GlobalFab() : null,
+      body: _ViewOnlyFrame(child: child),
+      floatingActionButton: selectedIndex == 0 ? const _RoleAwareFab() : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -264,4 +266,64 @@ class _TabItem {
     required this.activeIcon,
     required this.path,
   });
+}
+
+/// Tier 2 #12: viewers get no quick-add button.
+class _RoleAwareFab extends ConsumerWidget {
+  const _RoleAwareFab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(householdRoleProvider).canEdit) return const SizedBox.shrink();
+    return _GlobalFab();
+  }
+}
+
+/// Tier 2 #12: a slim banner on every main screen while the user has
+/// view-only access to the household.
+class _ViewOnlyFrame extends ConsumerWidget {
+  const _ViewOnlyFrame({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(householdRoleProvider) != HouseholdRole.viewer) return child;
+    return Column(
+      children: [
+        const _ViewOnlyBanner(),
+        // The banner already covers the status bar.
+        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+      ],
+    );
+  }
+}
+
+class _ViewOnlyBanner extends StatelessWidget {
+  const _ViewOnlyBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.secondaryContainer,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(Icons.visibility_outlined, size: 18, color: cs.onSecondaryContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'View only — you can see this household\'s budget but not change it. Ask the owner for edit access.',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSecondaryContainer),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

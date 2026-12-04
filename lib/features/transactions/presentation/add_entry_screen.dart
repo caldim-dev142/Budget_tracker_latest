@@ -21,16 +21,39 @@ import '../split/split_editor_screen.dart';
 import '../receipts/receipt_section.dart';
 import '../receipts/receipt_store.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
+import '../../categorize/category_rules.dart';
+import '../../categorize/category_rules_screen.dart';
+import '../../household/household_role.dart';
 import '../providers/transactions_providers.dart';
 
 /// S5/S6 — Add / Edit Expense, Income, Adjustment (doc 09 S5, S6).
 /// Hot path: Amount keypad hero → CategoryPicker → DatePicker → Note → Save.
 /// Optimistic insert → queued sync. Target: <5 seconds total flow (doc 02 WF-1).
+/// Values to pre-fill a NEW entry with (e.g. from a pasted bank SMS). The user
+/// still reviews and saves; nothing is written until they tap Save.
+class EntryPrefill {
+  const EntryPrefill({this.amountPaise, this.note, this.date, this.categoryId});
+  final int? amountPaise;
+  final String? note;
+  final DateTime? date;
+  final String? categoryId;
+}
+
+/// Exact rupee text for an amount in paise (no rounding): 45050 -> "450.50".
+String rupeesText(int paise) {
+  final sign = paise < 0 ? '-' : '';
+  final abs = paise.abs();
+  final r = abs ~/ 100;
+  final p = abs % 100;
+  return p == 0 ? '$sign$r' : '$sign$r.${p.toString().padLeft(2, '0')}';
+}
+
 class AddEntryScreen extends ConsumerStatefulWidget {
   final String? entryId; // null = new entry
   final String? initialKind;
+  final EntryPrefill? prefill;
 
-  const AddEntryScreen({super.key, this.entryId, this.initialKind});
+  const AddEntryScreen({super.key, this.entryId, this.initialKind, this.prefill});
 
   @override
   ConsumerState<AddEntryScreen> createState() => _AddEntryScreenState();
@@ -55,6 +78,10 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   final String _newEntryId = const Uuid().v4();
   Uint8List? _pendingReceipt;
   String _repeatMode = 'auto'; // 'auto' | 'remind'
+  // Auto-categorisation (Tier 2 #11): a rule may pick the category from the
+  // note, but never after the user chose one themselves or when editing.
+  bool _categoryManual = false;
+  String? _autoRulePattern;
 
   bool get _canRepeat =>
       _kind == EntryKind.spending || _kind == EntryKind.income;
@@ -64,6 +91,19 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     super.initState();
     if (widget.initialKind != null) {
       _kind = _kindFromString(widget.initialKind!);
+    }
+    final prefill = widget.prefill;
+    if (widget.entryId == null && prefill != null) {
+      if (prefill.amountPaise != null && prefill.amountPaise! > 0) {
+        _amountStr = rupeesText(prefill.amountPaise!);
+        _amountCtrl.text = _amountStr;
+      }
+      if (prefill.note != null) _noteCtrl.text = prefill.note!;
+      if (prefill.date != null) _entryDate = prefill.date!;
+      if (prefill.categoryId != null) {
+        _selectedCategoryId = prefill.categoryId;
+        Future.microtask(_loadPrefillCategoryName);
+      }
     }
     if (widget.entryId != null) {
       Future.microtask(() => _loadExistingEntry());
@@ -75,6 +115,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         if (mounted) _amountFocusNode.requestFocus();
       });
     }
+    _noteCtrl.addListener(_applyRuleFromNote);
     // Keep _amountStr and _amountCtrl in sync when keyboard is dismissed
     _amountFocusNode.addListener(() {
       if (!_amountFocusNode.hasFocus) {
@@ -82,6 +123,24 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         if (text != _amountStr) {
           setState(() => _amountStr = text);
         }
+      }
+    });
+  }
+
+  Future<void> _loadPrefillCategoryName() async {
+    final id = widget.prefill?.categoryId;
+    if (id == null) return;
+    final db = ref.read(appDatabaseProvider);
+    final cat = await (db.select(db.categoriesTable)..where((c) => c.id.equals(id))).getSingleOrNull();
+    if (!mounted) return;
+    setState(() {
+      if (cat == null || cat.archivedAt != null) {
+        // Category gone: fall back to the normal default.
+        _selectedCategoryId = null;
+        _selectedCategoryName = null;
+        _autoPreselectCategory();
+      } else {
+        _selectedCategoryName = cat.name;
       }
     });
   }
@@ -96,6 +155,42 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         });
       }
     } catch (_) {}
+    _applyRuleFromNote();
+  }
+
+  /// Picks the category from a matching auto-categorisation rule while the
+  /// user types a note (new Expense / Income only, never overrides a manual pick).
+  void _applyRuleFromNote() {
+    if (!mounted || widget.entryId != null || _categoryManual) return;
+    if (_kind != EntryKind.spending && _kind != EntryKind.income) return;
+    final matcher = ref.read(categoryMatcherProvider).valueOrNull;
+    if (matcher == null || matcher.isEmpty) return;
+    final rule = matcher.match(_noteCtrl.text, _kind.name);
+    if (rule == null) {
+      if (_autoRulePattern != null) setState(() => _autoRulePattern = null);
+      return;
+    }
+    if (rule.categoryId == _selectedCategoryId && rule.pattern == _autoRulePattern) return;
+    final cats = ref.read(activeCategoriesProvider(_kind)).valueOrNull ?? const <CategoriesTableData>[];
+    final cat = cats.where((c) => c.id == rule.categoryId).firstOrNull;
+    if (cat == null) return; // category archived / not loaded: leave as is
+    setState(() {
+      _selectedCategoryId = cat.id;
+      _selectedCategoryName = cat.name;
+      _autoRulePattern = rule.pattern;
+    });
+  }
+
+  Future<void> _makeRuleFromEntry() async {
+    final saved = await showCategoryRuleEditor(
+      context,
+      initialPattern: _noteCtrl.text,
+      initialKind: _kind.name,
+      initialCategoryId: _selectedCategoryId,
+    );
+    if (saved && mounted) {
+      AppFeedback.showSuccess(context, 'Rule saved. Matching notes will pick this category.');
+    }
   }
 
   /// New entries default to the first active account so the money is
@@ -114,7 +209,9 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     final entry = await db.entryDao.getById(widget.entryId!);
     if (entry != null && mounted) {
       final category = await (db.select(db.categoriesTable)..where((c) => c.id.equals(entry.categoryId))).getSingleOrNull();
-      final amountStr = (entry.amountPaise / 100.0).toStringAsFixed(0);
+      // Exact amount: rounding to whole rupees here would silently change the
+      // saved amount when the user edits only the note or category.
+      final amountStr = rupeesText(entry.amountPaise);
       setState(() {
         _amountStr = amountStr;
         _amountCtrl.text = amountStr;
@@ -124,6 +221,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         _noteCtrl.text = entry.note ?? '';
         _accountId = entry.accountId;
         _kind = _kindFromString(entry.kind);
+        _categoryManual = true;
       });
     }
   }
@@ -157,6 +255,10 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   }
 
   Future<void> _save() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     if (_parsedAmount == null || _parsedAmount!.isZero) {
       AppFeedback.showWarning(context, 'Please enter an amount greater than zero.');
       return;
@@ -213,7 +315,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         }
         ref.read(selectedMonthProvider.notifier).select(YearMonth.fromDate(_entryDate));
         AppFeedback.showSuccess(context, message);
-        context.pop();
+        context.pop(true);
       } else {
         final err = ref.read(addEntryControllerProvider).error;
         AppFeedback.showError(context, 'Failed to save entry', error: err);
@@ -268,6 +370,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
 
   @override
   void dispose() {
+    _noteCtrl.removeListener(_applyRuleFromNote);
     _noteCtrl.dispose();
     _amountCtrl.dispose();
     _amountFocusNode.dispose();
@@ -277,18 +380,22 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Keep the rule matcher loaded; if it finishes loading after the user has
+    // already typed a note, apply it then.
+    ref.listen(categoryMatcherProvider, (_, __) => _applyRuleFromNote());
+    final canEdit = ref.watch(householdRoleProvider).canEdit;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.entryId != null ? 'Edit $_kindLabel' : 'Add $_kindLabel'),
         actions: [
-          if (widget.entryId != null && _canRepeat)
+          if (widget.entryId != null && _canRepeat && canEdit)
             IconButton(
               tooltip: 'Split',
               icon: const Icon(Icons.call_split_rounded),
               onPressed: _saving ? null : _openSplit,
             ),
-          if (widget.entryId != null && _canRepeat)
+          if (widget.entryId != null && _canRepeat && canEdit)
             IconButton(
               tooltip: 'Make recurring',
               icon: const Icon(Icons.event_repeat_rounded),
@@ -297,7 +404,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || !canEdit ? null : _save,
               child: _saving
                   ? const SizedBox(
                       width: 18,
@@ -321,6 +428,19 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!canEdit)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'You have view-only access to this household, so this cannot be saved.',
+                  style: TextStyle(color: cs.onSecondaryContainer),
+                ),
+              ),
             // ─── Kind switcher / Context Banner ─────────────────────────────
             if (widget.initialKind != null)
               Container(
@@ -380,6 +500,8 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
                       _kind = s.first;
                       _selectedCategoryId = null;
                       _selectedCategoryName = null;
+                      _categoryManual = false;
+                      _autoRulePattern = null;
                       _autoPreselectCategory();
                     }),
                   ),
@@ -477,6 +599,22 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
                 ),
               ),
             ),
+            if (_autoRulePattern != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 14, color: cs.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Picked by your rule "$_autoRulePattern". Tap the category to change it.',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
 
             // ─── Account ─────────────────────────────────────────────────────
@@ -561,6 +699,18 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
                 decoration: InputDecoration(
                   hintText: 'Add Note (optional)',
                   prefixIcon: Icon(Icons.notes_outlined, color: cs.onSurfaceVariant),
+                  suffixIcon: _canRepeat
+                      ? ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _noteCtrl,
+                          builder: (_, v, __) => v.text.trim().length < minPatternLength || _selectedCategoryId == null
+                              ? const SizedBox.shrink()
+                              : IconButton(
+                                  tooltip: 'Always use this category for this note',
+                                  icon: Icon(Icons.auto_awesome_outlined, color: cs.primary),
+                                  onPressed: _makeRuleFromEntry,
+                                ),
+                        )
+                      : null,
                 ),
                 minLines: 1,
                 maxLines: 3,
@@ -727,6 +877,8 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
               _selectedCategoryId = id;
               _selectedCategoryName = name;
               _kind = parsedKind;
+              _categoryManual = true;
+              _autoRulePattern = null;
             });
             Navigator.pop(context);
           },

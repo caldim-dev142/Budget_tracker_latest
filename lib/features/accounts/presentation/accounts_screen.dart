@@ -13,6 +13,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../household/household_role.dart';
 
 const _uuid = Uuid();
 
@@ -359,7 +360,22 @@ class AccountsScreen extends ConsumerWidget {
     );
   }
 
+  /// Tier 2 #12: only the household owner adds, edits or removes accounts.
+  bool _canManageAccounts(BuildContext context, WidgetRef ref) {
+    final role = ref.read(householdRoleProvider);
+    if (role.isOwner) return true;
+    AppFeedback.showWarning(context, 'Only the household owner can add, edit or remove accounts.');
+    return false;
+  }
+
+  bool _canEdit(BuildContext context, WidgetRef ref) {
+    if (ref.read(householdRoleProvider).canEdit) return true;
+    AppFeedback.showWarning(context, 'You have view-only access to this household.');
+    return false;
+  }
+
   void _showAddAccountDialog(BuildContext context, WidgetRef ref) {
+    if (!_canManageAccounts(context, ref)) return;
     final nameCtrl = TextEditingController();
     final balanceCtrl = TextEditingController(text: '');
     String type = 'bank';
@@ -493,6 +509,7 @@ class AccountsScreen extends ConsumerWidget {
 
   void _showEditAccountDialog(
       BuildContext context, WidgetRef ref, AccountsTableData account) {
+    if (!_canManageAccounts(context, ref)) return;
     final nameCtrl = TextEditingController(text: account.name);
     final balanceCtrl = TextEditingController(
       text: (account.currentBalancePaise / 100).toStringAsFixed(2),
@@ -587,6 +604,7 @@ class AccountsScreen extends ConsumerWidget {
 
   Future<void> _deactivateAccount(
       BuildContext context, WidgetRef ref, AccountsTableData account) async {
+    if (!_canManageAccounts(context, ref)) return;
     final confirmed = await AppFeedback.showConfirmDialog(
       context,
       title: 'Remove Account',
@@ -994,6 +1012,7 @@ extension on AccountsScreen {
   }
 
   void _showAddReceivableDialog(BuildContext context, WidgetRef ref) {
+    if (!_canEdit(context, ref)) return;
     final nameCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
 
@@ -1070,6 +1089,7 @@ extension on AccountsScreen {
   }
 
   void _showAddPlannedBillDialog(BuildContext context, WidgetRef ref) {
+    if (!_canEdit(context, ref)) return;
     final nameCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
 

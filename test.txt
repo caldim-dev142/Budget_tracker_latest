@@ -1,205 +1,212 @@
 00:00 +0: loading I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart
-00:00 +0: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: (setUpAll)
-00:00 +0: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine base_case: waterfall remaining equals golden fixture
-00:00 +1: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine with_opening_balance: waterfall remaining correct
-00:00 +2: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_negative_remaining: allows negative remaining
-00:00 +3: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_zero_income: handles zero income month
-00:00 +4: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_negative_adjustment: handles net negative adjustments
-00:00 +5: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine waterfall result has 8 steps
-00:00 +6: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine property: waterfall is balance-conserving (no money created/destroyed)
-00:00 +7: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine property: no floating point in money math
-00:00 +8: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: BudgetEngine budget_pct_over: isOverBudget when actual > budget
-00:00 +9: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: BudgetEngine budget_pct_near: isNearBudget at 80-100%
-00:00 +10: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: BudgetEngine budget_pct_zero: handles zero budget without division by zero
-00:00 +11: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: ReservesEngine edge_negative_reserve: closingReserve can be negative (doc 02 §5 edge 5)
-00:00 +12: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine rollup_group_total: groupTotal equals sum of items
-00:00 +13: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine property: groupTotal = sum of itemTotals
-00:00 +14: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine netAdjustments sign logic Case A — Positive adjustment: Income-style adjustment +1000 paise
-00:00 +15: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine netAdjustments sign logic Case B — Deduction adjustment: Lending adjustment -1000 paise
-00:00 +16: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine netAdjustments sign logic Case C — Mixed adjustments: +5000, -2000, +1000 = +4000 paise
-00:00 +17: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RolloverEngine rollover_next_month: closingBalance = totalAvailable - reserves
-00:00 +18: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RolloverEngine rollover idempotency: re-computing next opening from same data produces same result
-00:00 +19: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter formats with Indian digit grouping
-00:00 +20: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter signed format shows + for positive
-00:00 +21: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter signed format shows - for negative
-00:00 +22: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter fromRupees converts correctly
-00:00 +23: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: (tearDownAll)
-00:00 +23: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: waterfall matches golden remaining
-00:00 +24: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case A — Positive adjustment: Income-style (+1000 paise) produces +1000 paise
-00:00 +25: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case B — Deduction adjustment: Lending/Outflow (1000 paise) produces -1000 paise
-00:00 +26: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case C — Mixed adjustments: +5000 paise, -2000 paise, +1000 paise produces +4000 paise
-00:01 +27: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests watchAll receives newly created lending (receivable) records
-00:01 +28: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests watchAllBills receives newly created borrowing (planned bill) records
-00:01 +29: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Settling a record updates status in watchAll / watchAllBills
-00:01 +30: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Deleting a record removes it from watchAll and watchAllBills
-00:01 +31: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Household isolation: History never leaks across households
-00:01 +32: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: finds the latest earlier month with a budget
-00:02 +33: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: candidates skip archived categories
-00:02 +34: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: copies amounts with edits and creates no transactions
-00:02 +35: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: existing target budgets are kept unless replace is on — never duplicated
-00:02 +36: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: copying twice does not create duplicate rows
-00:02 +37: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: refuses to copy into a closed month
-00:02 +38: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 1. Empty query returns all category groups and subcategories untouched
-00:02 +39: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 2. Category (group) name search: preserves group and all its subcategories
-00:03 +40: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 3. Subcategory name search: preserves parent group and filters to matching subcategories
-00:03 +41: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 4. Case-insensitive search: matches lowercase, uppercase, and mixed case queries
-00:03 +42: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 5. Partial text matching: matches prefixes, infixes, and partial words
-00:03 +43: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 6. Matches across multiple groups when query appears in both (e.g. "Food")
-00:03 +44: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 7. No-result state: returns empty map when neither group nor subcategory matches
-00:03 +45: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 8. Combined Filter (by kind) + Search (by text) simulation
-00:03 +46: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 1. RFC 4180 escaping: commas, quotes, and newlines
-00:03 +47: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 2. Builds properly formatted CSV with headers and rows
-00:03 +48: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 3. Handles missing or orphaned category IDs gracefully
-00:03 +49: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 4. UTF-8 BOM is correctly applied
-00:04 +50: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
-00:04 +51: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv detects ; and tab delimiters
-00:04 +52: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point valid formats
-00:04 +53: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point rejects invalid amounts instead of guessing
-00:04 +54: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point Dr/Cr markers
-00:04 +55: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate formats
-00:04 +56: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate invalid dates
-00:04 +57: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: mapRows signed amount column
-00:04 +58: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: mapRows debit / credit columns
-00:04 +59: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: mapRows type column wins over sign
-00:04 +60: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService flags duplicates against existing entries and inside the file
-00:04 +61: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService imports only included valid rows with exact amounts; closed months refused
-00:04 +62: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests standard loopback and emulator hosts return true in all modes
-00:04 +63: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests public domains return false
-00:04 +64: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests private LAN ranges in non-release mode (!kReleaseMode) return true
-00:05 +65: I:/LATEST TRACKER/budget_tracker/test/features/net_worth_test.dart: net worth = (accounts + receivables) − (card outstanding + bills); inactive/settled excluded
-00:05 +66: I:/LATEST TRACKER/budget_tracker/test/features/net_worth_test.dart: figures are identical to the Dashboard (no second calculation)
-00:05 +67: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests Default state has all locks false and null percentages
-00:05 +68: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests toJson and fromJson preserves all lock states and percentages
-00:05 +69: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests toggleLock sets locked status and stores locked percentage
-00:05 +70: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests setLockedValue updates locked percentage if layer is locked
-00:05 +71: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests unlockAll resets all locks and percentages to default
-00:06 +72: I:/LATEST TRACKER/budget_tracker/test/features/range_report_test.dart: kind totals follow dashboard rules; net flow excludes opening balance
-00:06 +73: I:/LATEST TRACKER/budget_tracker/test/features/range_report_test.dart: range is inclusive and crosses month and year boundaries
-00:07 +74: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: save, find, replace and remove
-00:07 +75: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: ids cannot escape the receipts folder
-00:07 +76: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: empty image is rejected
-00:07 +77: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: cleanup removes receipts of deleted transactions only
-00:07 +78: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: master switch off → nothing scheduled
-00:07 +79: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: bills are reminded at 9 AM local on the due date
-00:08 +80: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: past due times are not scheduled; today 9 AM is when still ahead
-00:08 +81: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: per-type switches and custom time
-00:08 +82: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: recurring: upcoming dates plus one summary for waiting items
-00:08 +83: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: cards use the due day set on this phone, clamped to month end
-00:08 +84: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: month close reminder only when the month is open
-00:08 +85: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: ids are stable and unique per item and date (no duplicates)
-00:08 +86: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: cap keeps the earliest reminders
-00:08 +87: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: settings survive encode/decode and reject bad values
-00:09 +88: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Default state has 8 months horizon and all filters as all/null
-00:09 +89: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating time horizon sets isFiltered to true if not 8
-00:09 +90: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating kindFilter filters correctly
-00:09 +91: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating needOrWantFilter filters correctly
-00:09 +92: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating categoryIdFilter filters correctly
-00:09 +93: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests applyFilters sets all filter values atomically
-00:09 +94: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests reset clears all filters back to defaults
-00:10 +95: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate kDebugMode is a compile-time boolean
-00:10 +96: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +97: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +98: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +99: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +100: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +101: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +102: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +103: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +104: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +105: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:10 +106: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
-00:11 +107: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
-00:12 +107: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 1. Successful Force Sync -> completes and updates lastSyncAtProvider
+00:00 +0: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: waterfall matches golden remaining
+00:00 +1: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case A — Positive adjustment: Income-style (+1000 paise) produces +1000 paise
+00:00 +2: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case B — Deduction adjustment: Lending/Outflow (1000 paise) produces -1000 paise
+00:00 +3: I:/LATEST TRACKER/budget_tracker/test/engine_golden_test.dart: Adjustment Deduction Sign Verification (Phase 2) Case C — Mixed adjustments: +5000 paise, -2000 paise, +1000 paise produces +4000 paise
+00:02 +4: I:/LATEST TRACKER/budget_tracker/test/features/assign_account_test.dart: links only account-less money entries and updates the balance
+00:05 +5: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests watchAll receives newly created lending (receivable) records
+00:05 +6: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests watchAllBills receives newly created borrowing (planned bill) records
+00:05 +7: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Settling a record updates status in watchAll / watchAllBills
+00:05 +8: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Deleting a record removes it from watchAll and watchAllBills
+00:05 +9: I:/LATEST TRACKER/budget_tracker/test/features/borrow_lending_history_test.dart: Borrow & Lending History Integration Tests Household isolation: History never leaks across households
+00:08 +10: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: finds the latest earlier month with a budget
+00:08 +11: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: candidates skip archived categories
+00:08 +12: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: copies amounts with edits and creates no transactions
+00:08 +13: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: existing target budgets are kept unless replace is on — never duplicated
+00:08 +14: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: copying twice does not create duplicate rows
+00:08 +15: I:/LATEST TRACKER/budget_tracker/test/features/budget_copy_test.dart: refuses to copy into a closed month
+00:10 +16: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 1. Empty query returns all category groups and subcategories untouched
+00:10 +17: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 2. Category (group) name search: preserves group and all its subcategories
+00:10 +18: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 3. Subcategory name search: preserves parent group and filters to matching subcategories
+00:10 +19: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 4. Case-insensitive search: matches lowercase, uppercase, and mixed case queries
+00:10 +20: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 5. Partial text matching: matches prefixes, infixes, and partial words
+00:10 +21: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 6. Matches across multiple groups when query appears in both (e.g. "Food")
+00:10 +22: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 7. No-result state: returns empty map when neither group nor subcategory matches
+00:10 +23: I:/LATEST TRACKER/budget_tracker/test/features/budget_search_filter_test.dart: Budget Search & Filter - filterBudgetCategoryGroups 8. Combined Filter (by kind) + Search (by text) simulation
+00:14 +24: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: matching (pure) normalisation and validation
+00:14 +25: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: matching (pure) case-insensitive contains, kind must match
+00:14 +26: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: matching (pure) longest pattern wins; newest wins a tie; deleted rules ignored
+00:14 +27: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: matching (pure) rules pointing at archived / missing categories are ignored
+00:14 +28: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage save normalises, same text+kind retargets instead of duplicating
+00:14 +29: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage editing a rule into the text of another merges them
+00:14 +30: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage invalid input is refused
+00:14 +31: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage delete is soft (syncs) and undo restores
+00:14 +32: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage pull merge is last-write-wins on updatedAt
+00:14 +33: I:/LATEST TRACKER/budget_tracker/test/features/category_rules_test.dart: storage CSV import uses the rule category per row, default for the rest
+00:16 +34: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 1. RFC 4180 escaping: commas, quotes, and newlines
+00:16 +35: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 2. Builds properly formatted CSV with headers and rows
+00:16 +36: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 3. Handles missing or orphaned category IDs gracefully
+00:16 +37: I:/LATEST TRACKER/budget_tracker/test/features/csv_export_test.dart: CSV Export formatting and escaping tests 4. UTF-8 BOM is correctly applied
+00:18 +38: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: (setUpAll)
+00:18 +38: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine base_case: waterfall remaining equals golden fixture
+00:18 +39: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine with_opening_balance: waterfall remaining correct
+00:18 +40: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_negative_remaining: allows negative remaining
+00:18 +41: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_zero_income: handles zero income month
+00:18 +42: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: WaterfallEngine edge_negative_adjustment: handles net negative adjustments
+00:18 +43: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +44: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +45: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +46: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +47: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +48: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +49: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +50: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseCsv quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM
+00:18 +51: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine rollup_group_total: groupTotal equals sum of items
+00:18 +52: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine rollup_group_total: groupTotal equals sum of items
+00:18 +53: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point valid formats
+00:18 +54: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point valid formats
+00:18 +55: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine netAdjustments sign logic Case A — Positive adjustment: Income-style adjustment +1000 paise
+00:18 +56: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RollupEngine netAdjustments sign logic Case A — Positive adjustment: Income-style adjustment +1000 paise
+00:18 +57: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseAmountPaise — exact, no floating point Dr/Cr markers
+00:18 +58: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate formats
+00:18 +59: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate formats
+00:18 +60: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate formats
+00:18 +61: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RolloverEngine rollover_next_month: closingBalance = totalAvailable - reserves
+00:18 +62: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: parseStatementDate invalid dates
+00:18 +63: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RolloverEngine rollover idempotency: re-computing next opening from same data produces same result
+00:18 +64: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: RolloverEngine rollover idempotency: re-computing next opening from same data produces same result
+00:18 +65: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: mapRows debit / credit columns
+00:18 +66: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter formats with Indian digit grouping
+00:18 +67: I:/LATEST TRACKER/budget_tracker/test/engine/engine_test.dart: MoneyFormatter formats with Indian digit grouping
+00:18 +68: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService flags duplicates against existing entries and inside the file
+00:18 +69: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService flags duplicates against existing entries and inside the file
+00:18 +70: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService flags duplicates against existing entries and inside the file
+00:18 +71: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService flags duplicates against existing entries and inside the file
+00:18 +72: I:/LATEST TRACKER/budget_tracker/test/features/csv_import_test.dart: CsvImportService imports only included valid rows with exact amounts; closed months refused
+00:20 +73 -1: loading I:/LATEST TRACKER/budget_tracker/test/features/debt_planner_test.dart [E]
+  Failed to load "I:/LATEST TRACKER/budget_tracker/test/features/debt_planner_test.dart":
+  Compilation failed for testPath=I:/LATEST TRACKER/budget_tracker/test/features/debt_planner_test.dart: lib/features/debt/debt_inputs.dart:57:58: Error: The operator '&' isn't defined for the type 'Expression<bool>'.
+   - 'Expression' is from 'package:drift/src/runtime/query_builder/query_builder.dart' ('/C:/Users/DELL/AppData/Local/Pub/Cache/hosted/pub.dev/drift-2.28.2/lib/src/runtime/query_builder/query_builder.dart').
+  Try correcting the operator to an existing operator, or defining a '&' operator.
+          ..where((l) => l.householdId.equals(householdId) & l.deletedAt.isNull() & l.isActive.equals(true)))
+                                                           ^
+  .
+00:25 +73 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: no target -> noTarget
+00:25 +74 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: reached when saved >= target
+00:25 +75 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: needed per month counts this month and rounds UP to whole rupees
+00:25 +76 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: onTrack when monthly budget covers the need
+00:25 +77 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: target in the current month -> 1 month left
+00:25 +78 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: past target month and not reached -> overdue
+00:25 +79 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: projected finish month at current budget (crosses the year)
+00:25 +80 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: no monthly budget and no date -> no projection
+00:25 +81 -1: I:/LATEST TRACKER/budget_tracker/test/features/goal_plan_test.dart: monthsInclusive
+00:26 +82 -1: I:/LATEST TRACKER/budget_tracker/test/features/household_role_test.dart: myRole from a new server wins
+00:26 +83 -1: I:/LATEST TRACKER/budget_tracker/test/features/household_role_test.dart: older server: isOwner, then my entry in members, else member
+00:26 +84 -1: I:/LATEST TRACKER/budget_tracker/test/features/household_role_test.dart: no shared household means the user owns their data
+00:26 +85 -1: I:/LATEST TRACKER/budget_tracker/test/features/household_role_test.dart: permissions
+00:28 +86 -1: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests standard loopback and emulator hosts return true in all modes
+00:28 +87 -1: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests public domains return false
+00:28 +88 -1: I:/LATEST TRACKER/budget_tracker/test/features/is_loopback_host_test.dart: isLoopbackHost Unit Tests private LAN ranges in non-release mode (!kReleaseMode) return true
+00:29 +89 -1: I:/LATEST TRACKER/budget_tracker/test/features/net_worth_test.dart: net worth = (accounts + receivables) − (card outstanding + bills); inactive/settled excluded
+00:29 +90 -1: I:/LATEST TRACKER/budget_tracker/test/features/net_worth_test.dart: figures are identical to the Dashboard (no second calculation)
+00:34 +91 -1: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests Default state has all locks false and null percentages
+00:34 +92 -1: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests toJson and fromJson preserves all lock states and percentages
+00:34 +93 -1: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests toggleLock sets locked status and stores locked percentage
+00:34 +94 -1: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests setLockedValue updates locked percentage if layer is locked
+00:34 +95 -1: I:/LATEST TRACKER/budget_tracker/test/features/plan_distribution_lock_test.dart: PlanDistributionLockState & Notifier Tests unlockAll resets all locks and percentages to default
+00:39 +96 -1: I:/LATEST TRACKER/budget_tracker/test/features/range_report_test.dart: kind totals follow dashboard rules; net flow excludes opening balance
+00:39 +97 -1: I:/LATEST TRACKER/budget_tracker/test/features/range_report_test.dart: range is inclusive and crosses month and year boundaries
+00:46 +98 -1: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: save, find, replace and remove
+00:49 +99 -1: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: ids cannot escape the receipts folder
+00:50 +100 -1: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: empty image is rejected
+00:50 +101 -1: I:/LATEST TRACKER/budget_tracker/test/features/receipt_store_test.dart: cleanup removes receipts of deleted transactions only
+00:53 +102 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: master switch off → nothing scheduled
+00:53 +103 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: bills are reminded at 9 AM local on the due date
+00:53 +104 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: past due times are not scheduled; today 9 AM is when still ahead
+00:53 +105 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: per-type switches and custom time
+00:53 +106 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: recurring: upcoming dates plus one summary for waiting items
+00:53 +107 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: cards use the due day set on this phone, clamped to month end
+00:53 +108 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: month close reminder only when the month is open
+00:53 +109 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: ids are stable and unique per item and date (no duplicates)
+00:53 +110 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: cap keeps the earliest reminders
+00:53 +111 -1: I:/LATEST TRACKER/budget_tracker/test/features/reminder_planner_test.dart: settings survive encode/decode and reject bad values
+00:58 +112 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Default state has 8 months horizon and all filters as all/null
+00:58 +113 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating time horizon sets isFiltered to true if not 8
+00:58 +114 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating kindFilter filters correctly
+00:58 +115 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating needOrWantFilter filters correctly
+00:58 +116 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests Updating categoryIdFilter filters correctly
+00:58 +117 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests applyFilters sets all filter values atomically
+00:58 +118 -1: I:/LATEST TRACKER/budget_tracker/test/features/report_filters_test.dart: ReportFilterNotifier Tests reset clears all filters back to defaults
+01:06 +119 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate kDebugMode is a compile-time boolean
+01:06 +120 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate LoginScreen shows DNS icon button when kDebugMode is true
+01:07 +121 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +122 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +123 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +124 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +125 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +126 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +127 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +128 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +129 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +130 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +131 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +132 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:07 +133 -1: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
+01:11 +134 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: validate needs two parts, positive amounts and an exact total
+01:11 +135 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: ₹1,000 → 600 / 250 / 150: total unchanged, each category counted once
+01:11 +136 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: loadGroup works from a part as well as the anchor
+01:11 +137 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: editing a split updates, adds and removes parts
+01:11 +138 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: rejects parts that do not add up and leaves data untouched
+01:11 +139 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: closed month refuses split
+01:11 +140 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: only expense and income can be split
+01:11 +141 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: remove split merges back into one transaction
+01:11 +142 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: deleting the anchor deletes its parts (no orphan keeps counting)
+01:11 +143 -1: I:/LATEST TRACKER/budget_tracker/test/features/split_transactions_test.dart: normal entries are unaffected
+01:13 +144 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 1. Successful Force Sync -> completes and updates lastSyncAtProvider
 Comprehensive Batch Sync to server successful: {success: true, pushed: 1}
 Successfully pulled and synchronized all household data from server.
-00:12 +108: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
-00:12 +108: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 2. Backend unavailable / hanging -> timeout fires -> loading stops with timedOut
+01:13 +145 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 2. Backend unavailable / hanging -> timeout fires -> loading stops with timedOut
 Error during comprehensive batch sync: DioException [request cancelled]: The request was manually cancelled by the user.
 Error: Sync operation timed out after 0s
-00:12 +109: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
-00:12 +109: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 3. Cancelled sync -> stops loading immediately and no state update occurs
+01:13 +146 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 3. Cancelled sync -> stops loading immediately and no state update occurs
 Error during comprehensive batch sync: DioException [request cancelled]: The request was manually cancelled by the user.
 Error: User tapped cancel
-00:12 +110: I:/LATEST TRACKER/budget_tracker/test/features/server_url_debug_gate_test.dart: Server-URL affordance kDebugMode gate SettingsScreen shows Server Connection tile when kDebugMode is true
-00:12 +111: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 4. Late response after cancellation/timeout cannot overwrite state (generation counter)
+01:13 +147 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 4. Late response after cancellation/timeout cannot overwrite state (generation counter)
 Error during comprehensive batch sync: DioException [request cancelled]: The request was manually cancelled by the user.
 Error: Sync operation timed out after 0s
 Comprehensive Batch Sync to server successful: {categories: [], entries: []}
 Successfully pulled and synchronized all household data from server.
-00:12 +112: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 5. Duplicate Force Sync attempts are safely prevented
+01:14 +148 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 5. Duplicate Force Sync attempts are safely prevented
 Comprehensive Batch Sync to server successful: {categories: [], entries: []}
 Successfully pulled and synchronized all household data from server.
-00:12 +113: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 6. Timeout/cancellation does not delete or corrupt unsynced local data
-00:13 +114: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats 11:42 AM correctly in UTC
-00:13 +115: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats midnight as 12:00 AM
-00:13 +116: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats noon as 12:00 PM
-00:13 +117: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats single-digit minutes with leading zero
-00:13 +118: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats late evening (11:59 PM)
-00:13 +119: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly applies timezone offset (IST +5:30)
-00:13 +120: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly handles midnight boundary with timezone offset
-00:13 +121: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly handles negative offset (PST -8:00)
-00:13 +122: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity Entry preserves full DateTime including hour and minute
-00:13 +123: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity EntryDraft preserves user-edited timestamp for past transaction
-00:13 +124: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity ISO 8601 sync serialization preserves full timestamp with time
-00:14 +125: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — FlutterError.onError calls flutterErrorReporter with the exact details passed in
-══╡ EXCEPTION CAUGHT BY FLUTTER FRAMEWORK ╞═════════════════════════════════════════════════════════
-The following _Exception was thrown:
-Exception: widget build failed
-════════════════════════════════════════════════════════════════════════════════════════════════════
-Uncaught Flutter error: Exception: widget build failed
-00:14 +126: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — FlutterError.onError still calls FlutterError.presentError (existing behaviour preserved)
-Uncaught Flutter error: Exception: test
-00:14 +127: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — PlatformDispatcher.instance.onError calls platformErrorReporter with the exact error and stack
-Uncaught Platform error: Exception: native crash
-#0      main.<anonymous closure>.<anonymous closure> (file:///I:/LATEST%20TRACKER/budget_tracker/test/main_crashlytics_test.dart:90:32)
-#1      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
-<asynchronous suspension>
-#2      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
-<asynchronous suspension>
-#3      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
-<asynchronous suspension>
-
-00:14 +128: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — PlatformDispatcher.instance.onError returns true so Flutter marks the error as handled
-Uncaught Platform error: Exception: handled?
-#0      main.<anonymous closure>.<anonymous closure> (file:///I:/LATEST%20TRACKER/budget_tracker/test/main_crashlytics_test.dart:106:20)
-#1      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
-<asynchronous suspension>
-#2      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
-<asynchronous suspension>
-#3      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
-<asynchronous suspension>
-
-00:14 +129: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — reporter independence triggering FlutterError hook does not call platformErrorReporter
-Another exception was thrown: Exception: flutter only
-Uncaught Flutter error: Exception: flutter only
-00:14 +130: I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: setupErrorHooks — reporter independence triggering platform hook does not call flutterErrorReporter
-Uncaught Platform error: Exception: platform only
-#0      main.<anonymous closure>.<anonymous closure> (file:///I:/LATEST%20TRACKER/budget_tracker/test/main_crashlytics_test.dart:140:20)
-#1      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
-<asynchronous suspension>
-#2      Declarer.test.<anonymous closure> (package:test_api/src/backend/declarer.dart:250:11)
-<asynchronous suspension>
-#3      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
-<asynchronous suspension>
-
-00:15 +131: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 1. Fresh Install → Registration → Household Creation Simulates fresh install with clean store, registers user and creates household
-00:15 +132: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 2. Login / Logout / Session Expiry & Token Rotation Logout clears all tokens including refresh token family
-00:15 +133: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 2. Login / Logout / Session Expiry & Token Rotation 401 Token Refresh Interceptor rotates token and preserves family
-00:15 +134: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values AppInputFormatters.positiveDecimal enforces valid numeric input
-00:15 +135: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values Financial amount validation rejects empty and zero amounts for bills/receivables
-00:15 +136: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values Large value integer safety: paise representation avoids 64-bit overflow
-00:15 +137: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 4. Placeholders Never Become Actual Submitted Values Unmodified controller starts empty; hintText is not in text property
-00:15 +138: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 4. Placeholders Never Become Actual Submitted Values Name fields with example hints do not submit hint text
-00:15 +139: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 5. Kill / Reopen App During Sync (Crash Recovery & WAL Atomicity) Unsynced records survive app restart and maintain pending sync queue operations
-00:15 +140: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 6. Offline → Create / Edit / Delete → Reconnect Offline workflow preserves tombstones and sync queue operations
-00:15 +141: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 7 & 8. Two Devices on Same Household & Deletion Propagation Device A deletes record → pushes tombstone → Device B receives and hides it
+01:14 +149 -1: I:/LATEST TRACKER/budget_tracker/test/features/sync_timeout_and_cancellation_test.dart: SyncService Timeout, Cancellation, and Concurrency Tests 6. Timeout/cancellation does not delete or corrupt unsynced local data
+01:14 +150 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats 11:42 AM correctly in UTC
+01:14 +151 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats midnight as 12:00 AM
+01:14 +152 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats noon as 12:00 PM
+01:14 +153 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats single-digit minutes with leading zero
+01:14 +154 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime formats late evening (11:59 PM)
+01:14 +155 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly applies timezone offset (IST +5:30)
+01:14 +156 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly handles midnight boundary with timezone offset
+01:14 +157 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Timezone and Formatting formatTime correctly handles negative offset (PST -8:00)
+01:14 +158 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity Entry preserves full DateTime including hour and minute
+01:14 +159 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity EntryDraft preserves user-edited timestamp for past transaction
+01:14 +160 -1: I:/LATEST TRACKER/budget_tracker/test/features/transaction_date_time_test.dart: Transaction Date & Time - Model & Persistence Integrity ISO 8601 sync serialization preserves full timestamp with time
+01:17 +161 -2: loading I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart [E]
+  Failed to load "I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart":
+  Compilation failed for testPath=I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: lib/features/debt/debt_inputs.dart:57:58: Error: The operator '&' isn't defined for the type 'Expression<bool>'.
+   - 'Expression' is from 'package:drift/src/runtime/query_builder/query_builder.dart' ('/C:/Users/DELL/AppData/Local/Pub/Cache/hosted/pub.dev/drift-2.28.2/lib/src/runtime/query_builder/query_builder.dart').
+  Try correcting the operator to an existing operator, or defining a '&' operator.
+          ..where((l) => l.householdId.equals(householdId) & l.deletedAt.isNull() & l.isActive.equals(true)))
+                                                           ^
+  .
+01:22 +161 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 1. Fresh Install → Registration → Household Creation Simulates fresh install with clean store, registers user and creates household
+01:22 +162 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 2. Login / Logout / Session Expiry & Token Rotation Logout clears all tokens including refresh token family
+01:22 +163 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 2. Login / Logout / Session Expiry & Token Rotation 401 Token Refresh Interceptor rotates token and preserves family
+01:22 +164 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values AppInputFormatters.positiveDecimal enforces valid numeric input
+01:22 +165 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values Financial amount validation rejects empty and zero amounts for bills/receivables
+01:22 +166 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 3. Form Validation Boundaries: Empty, Invalid, Zero, Negative, Large Values Large value integer safety: paise representation avoids 64-bit overflow
+01:22 +167 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 4. Placeholders Never Become Actual Submitted Values Unmodified controller starts empty; hintText is not in text property
+01:22 +168 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 4. Placeholders Never Become Actual Submitted Values Name fields with example hints do not submit hint text
+01:22 +169 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 5. Kill / Reopen App During Sync (Crash Recovery & WAL Atomicity) Unsynced records survive app restart and maintain pending sync queue operations
+01:22 +170 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 6. Offline → Create / Edit / Delete → Reconnect Offline workflow preserves tombstones and sync queue operations
+01:22 +171 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 7 & 8. Two Devices on Same Household & Deletion Propagation Device A deletes record → pushes tombstone → Device B receives and hides it
 WARNING (drift): It looks like you've created the database class AppDatabase multiple times. When these two databases use the same QueryExecutor, race conditions will occur and might corrupt the database. 
 Try to follow the advice at https://drift.simonbinder.eu/faq/#using-the-database or, if you know what you're doing, set driftRuntimeOptions.dontWarnAboutMultipleDatabases = true
 Here is the stacktrace from when the database was opened a second time:
 #0      GeneratedDatabase._handleInstantiated (package:drift/src/runtime/api/db_base.dart:96:30)
 #1      GeneratedDatabase._whenConstructed (package:drift/src/runtime/api/db_base.dart:73:12)
 #2      new GeneratedDatabase (package:drift/src/runtime/api/db_base.dart:64:5)
-#3      new _$AppDatabase (package:budget_tracker/data/local/database.g.dart:7930:36)
+#3      new _$AppDatabase (package:budget_tracker/data/local/database.g.dart:8990:36)
 #4      new AppDatabase (package:budget_tracker/data/local/database.dart)
 #5      main.<anonymous closure>.<anonymous closure> (file:///I:/LATEST%20TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart:363:25)
 #6      Declarer.test.<anonymous closure>.<anonymous closure> (package:test_api/src/backend/declarer.dart:253:25)
@@ -209,61 +216,73 @@ Here is the stacktrace from when the database was opened a second time:
 #8      Invoker._waitForOutstandingCallbacks.<anonymous closure> (package:test_api/src/backend/invoker.dart:318:9)
 <asynchronous suspension>
 This warning will only appear on debug builds.
-00:15 +142: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 9. Backend Unavailable & Error Sanitization AppFeedback.formatError transforms Dio and SQLite errors into friendly messages
-00:15 +143: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 10. Dark & Light Theme Visual Contrast & Color Harmony Dark and Light themes configure proper contrasts and surface tokens
-00:15 +144: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 11. Financial Totals & Waterfall Logic Under Real Scenarios Verifies waterfall calculations: Income - Deductions - Outflows = Remaining
-00:15 +145: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 3] v4 → v5 migration recurring_rules table exists after fresh create (simulates v5)
-00:16 +146: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 6] deletedAt is STICKY — resurrection prevention upsertWithMerge: incoming null deletedAt does not clear existing deletedAt
-00:16 +147: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 6] deletedAt is STICKY — resurrection prevention getById excludes deleted rules; getByIdAny includes them
-00:16 +148: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields newer updatedAt wins for non-processed fields
-00:16 +149: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields older updatedAt does NOT overwrite non-processed fields
-00:16 +150: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields processed state union-merge regardless of updatedAt
-00:16 +151: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] No truncation of processedDates processedDates with >60 entries is not truncated
-00:16 +152: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] First-occurrence compaction compaction finds first occurrence ON or after startDate (not next month)
-00:16 +153: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] First-occurrence compaction startDate itself beyond day: compaction goes to next month
-00:16 +154: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) occurrence due at 09:00 local on the occurrence day
-00:16 +155: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) scheduledOccurrences uses local dates for month-end clamping
-00:16 +156: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) occurrence entryDate is stored as 12:00 LOCAL time
-00:16 +157: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Auto-add: closed month closed month: marks processed but does NOT insert entry
-00:16 +158: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Auto-add: inactive account inactive account: does NOT insert and does NOT mark processed
-00:16 +159: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 14] Confirm / Skip skip marks occurrence processed without inserting entry
-00:16 +160: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 15] createRule: no duplicate when created from entry processedThrough set to occurrence month when fromEntryDate provided
-00:16 +161: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 16] resume() skips paused months markOccurrenceProcessed during paused period fills processedDates
-00:16 +162: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 4] softDelete sets deletedAt AND updatedAt softDelete sets both deletedAt and updatedAt
-00:16 +163: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 4] enqueueDeletion for recurring_rule recurring_rule is in deletableEntities
-00:16 +164: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 5] Push payload includes soft-deleted rules getAllIncludeDeleted returns deleted rules
-00:16 +165: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Merge algorithm] processedDates union merge unions two disjoint processed date sets
-00:16 +166: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Merge algorithm] processedDates union merge absorbs contiguous processedDates into processedThrough
-00:16 +167: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Leap year (Feb 29) rule on 29th fires on Feb 28 in non-leap year (2025)
-00:16 +168: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Leap year (Feb 29) rule on 29th fires on Feb 29 in leap year (2024)
-00:16 +169: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 8] End of month (31st) test sequence: Feb 28 (non-leap), Apr 30, Aug 31
-00:16 +170: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 9] App not opened for 6 months (bulk catch-up) generates all 6 missing transactions with correct dates and updates rule
-00:16 +171: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] Paused rules paused rule generates 0 transactions during processRecurring
-00:16 +172: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] Paused rules resume with catchUp: true back-fills missing transactions up to today
-00:16 +173: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) paused months are NOT back-filled; pre-pause pending stays pending
-00:16 +174: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) auto rule resumed: no entries created for paused months
-00:16 +175: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) occurrence due on the resume day stays due
-00:16 +176: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Edit day of month moving the day later does not add a second occurrence in a handled month
-00:16 +177: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] Edit a rule amount changes future transactions ONLY; past generated transactions remain untouched
-00:16 +178: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] Delete rule with existing generated transactions rule is soft-deleted; previously generated transactions remain untouched (no cascade delete)
-00:16 +179: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Month-close interaction closed month: does NOT insert entry, skips month, marks processed past it, does not crash
+01:22 +172 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 9. Backend Unavailable & Error Sanitization AppFeedback.formatError transforms Dio and SQLite errors into friendly messages
+01:22 +173 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 10. Dark & Light Theme Visual Contrast & Color Harmony Dark and Light themes configure proper contrasts and surface tokens
+01:22 +174 -2: I:/LATEST TRACKER/budget_tracker/test/qa_pass/real_device_qa_test.dart: 11. Financial Totals & Waterfall Logic Under Real Scenarios Verifies waterfall calculations: Income - Deductions - Outflows = Remaining
+01:23 +175 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 3] v4 → v5 migration recurring_rules table exists after fresh create (simulates v5)
+01:23 +176 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 6] deletedAt is STICKY — resurrection prevention upsertWithMerge: incoming null deletedAt does not clear existing deletedAt
+01:23 +177 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 6] deletedAt is STICKY — resurrection prevention getById excludes deleted rules; getByIdAny includes them
+01:23 +178 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields newer updatedAt wins for non-processed fields
+01:23 +179 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields older updatedAt does NOT overwrite non-processed fields
+01:23 +180 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Last-write-wins on non-processed fields processed state union-merge regardless of updatedAt
+01:24 +181 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] No truncation of processedDates processedDates with >60 entries is not truncated
+01:24 +182 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] First-occurrence compaction compaction finds first occurrence ON or after startDate (not next month)
+01:24 +183 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] First-occurrence compaction startDate itself beyond day: compaction goes to next month
+01:24 +184 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) occurrence due at 09:00 local on the occurrence day
+01:24 +185 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) scheduledOccurrences uses local dates for month-end clamping
+01:24 +186 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] LOCAL date occurrence generation (IST) occurrence entryDate is stored as 12:00 LOCAL time
+01:24 +187 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Auto-add: closed month closed month: marks processed but does NOT insert entry
+01:24 +188 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Auto-add: inactive account inactive account: does NOT insert and does NOT mark processed
+01:24 +189 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 14] Confirm / Skip skip marks occurrence processed without inserting entry
+01:24 +190 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 15] createRule: no duplicate when created from entry processedThrough set to occurrence month when fromEntryDate provided
+01:24 +191 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 16] resume() skips paused months markOccurrenceProcessed during paused period fills processedDates
+01:24 +192 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 4] softDelete sets deletedAt AND updatedAt softDelete sets both deletedAt and updatedAt
+01:24 +193 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 4] enqueueDeletion for recurring_rule recurring_rule is in deletableEntities
+01:24 +194 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 5] Push payload includes soft-deleted rules getAllIncludeDeleted returns deleted rules
+01:24 +195 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Merge algorithm] processedDates union merge unions two disjoint processed date sets
+01:24 +196 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Merge algorithm] processedDates union merge absorbs contiguous processedDates into processedThrough
+01:24 +197 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Leap year (Feb 29) rule on 29th fires on Feb 28 in non-leap year (2025)
+01:24 +198 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 7] Leap year (Feb 29) rule on 29th fires on Feb 29 in leap year (2024)
+01:24 +199 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 8] End of month (31st) test sequence: Feb 28 (non-leap), Apr 30, Aug 31
+01:24 +200 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 9] App not opened for 6 months (bulk catch-up) generates all 6 missing transactions with correct dates and updates rule
+01:24 +201 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] Paused rules paused rule generates 0 transactions during processRecurring
+01:24 +202 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 10] Paused rules resume with catchUp: true back-fills missing transactions up to today
+01:24 +203 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) paused months are NOT back-filled; pre-pause pending stays pending
+01:24 +204 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) auto rule resumed: no entries created for paused months
+01:24 +205 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Resume without catch-up (default) occurrence due on the resume day stays due
+01:24 +206 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: Edit day of month moving the day later does not add a second occurrence in a handled month
+01:24 +207 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 11] Edit a rule amount changes future transactions ONLY; past generated transactions remain untouched
+01:24 +208 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 12] Delete rule with existing generated transactions rule is soft-deleted; previously generated transactions remain untouched (no cascade delete)
+01:24 +209 -2: I:/LATEST TRACKER/budget_tracker/test/recurring/recurring_rule_dao_test.dart: [Item 13] Month-close interaction closed month: does NOT insert entry, skips month, marks processed past it, does not crash
 [RecurringService] Recurring rec-r-monthclose-2026-02-10: month 2026-02 is closed; marked processed without inserting entry.
-00:16 +180: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount isDeduction: true produces negative adjustment (outflow)
-00:16 +181: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount isDeduction: false produces positive adjustment (inflow)
-00:16 +182: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount negative input amount is treated as absolute magnitude
-00:16 +183: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation returns 0/0/0 when totalBudget is null or <= 0 (no synthetic defaults)
-00:16 +184: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation allocates 50/30/20 correctly preserving exact integer sum
-00:16 +185: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation handles odd budget amounts without losing paise
-00:16 +186: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory returns empty list for empty savings input
-00:16 +187: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory computes cumulative sum across monthly savings
-00:16 +188: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory handles negative savings months (withdrawals) correctly
-00:16 +189: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress returns 0.0 when target is null or zero
-00:16 +190: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress returns 0.0 when current amount is zero or negative
-00:16 +191: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress computes accurate progress ratio
-00:18 +192: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests hash produces valid pbkdf2 format string
-00:18 +193: I:/LATEST TRACKER/budget_tracker/test/widget_test.dart: App bootstraps and starts successfully
-00:20 +194: I:/LATEST TRACKER/budget_tracker/test/widget_test.dart: App bootstraps and starts successfully
-00:20 +195: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests verify returns false for wrong password
-00:21 +196: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests isHashed identifies legacy plaintext passwords
-00:21 +197: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests hash generates unique salt for identical passwords
-00:24 +198: All tests passed!
+01:25 +210 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount isDeduction: true produces negative adjustment (outflow)
+01:25 +211 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount isDeduction: false produces positive adjustment (inflow)
+01:25 +212 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests signedAdjustmentAmount negative input amount is treated as absolute magnitude
+01:25 +213 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation returns 0/0/0 when totalBudget is null or <= 0 (no synthetic defaults)
+01:25 +214 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation allocates 50/30/20 correctly preserving exact integer sum
+01:25 +215 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computePlanAllocation handles odd budget amounts without losing paise
+01:25 +216 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory returns empty list for empty savings input
+01:25 +217 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory computes cumulative sum across monthly savings
+01:25 +218 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeSavingsTrajectory handles negative savings months (withdrawals) correctly
+01:25 +219 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress returns 0.0 when target is null or zero
+01:25 +220 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress returns 0.0 when current amount is zero or negative
+01:25 +221 -2: I:/LATEST TRACKER/budget_tracker/test/reports/report_calculation_test.dart: ReportCalculations — Phase 4 Pure Unit Tests computeGoalProgress computes accurate progress ratio
+01:27 +222 -2: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests hash produces valid pbkdf2 format string
+01:28 +223 -2: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests verify returns true for correct password
+01:29 +224 -2: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests verify returns false for wrong password
+01:31 +225 -2: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests isHashed identifies legacy plaintext passwords
+01:31 +226 -2: I:/LATEST TRACKER/budget_tracker/test/security_test.dart: PasswordHasher Unit Tests hash generates unique salt for identical passwords
+01:31 +226 -3: loading I:/LATEST TRACKER/budget_tracker/test/widget_test.dart [E]
+  Failed to load "I:/LATEST TRACKER/budget_tracker/test/widget_test.dart":
+  Compilation failed for testPath=I:/LATEST TRACKER/budget_tracker/test/widget_test.dart: lib/features/debt/debt_inputs.dart:57:58: Error: The operator '&' isn't defined for the type 'Expression<bool>'.
+   - 'Expression' is from 'package:drift/src/runtime/query_builder/query_builder.dart' ('/C:/Users/DELL/AppData/Local/Pub/Cache/hosted/pub.dev/drift-2.28.2/lib/src/runtime/query_builder/query_builder.dart').
+  Try correcting the operator to an existing operator, or defining a '&' operator.
+          ..where((l) => l.householdId.equals(householdId) & l.deletedAt.isNull() & l.isActive.equals(true)))
+                                                           ^
+  .
+01:33 +227 -3: Some tests failed.
+
+Failing tests:
+  I:/LATEST TRACKER/budget_tracker/test/features/debt_planner_test.dart: loading I:/LATEST TRACKER/budget_tracker/test/features/debt_planner_test.dart
+  I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart: loading I:/LATEST TRACKER/budget_tracker/test/main_crashlytics_test.dart
+  I:/LATEST TRACKER/budget_tracker/test/widget_test.dart: loading I:/LATEST TRACKER/budget_tracker/test/widget_test.dart

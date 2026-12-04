@@ -133,3 +133,33 @@ final activeAccountsProvider = StreamProvider<List<AccountsTableData>>((ref) {
   final householdId = ref.watch(authStateProvider).valueOrNull?.householdId ?? 'local';
   return db.accountDao.watchActiveAccounts(householdId: householdId);
 });
+
+/// Entry kinds that move money in or out of a bank / cash account.
+const accountMovingKinds = {'income', 'incomeDeduction', 'spending', 'protection', 'saving'};
+
+/// Links entries that have NO account and NO card to [accountId] (bulk fix for
+/// transactions recorded before the Account field existed). Entries that
+/// already have an account or card, or are deleted, are left untouched.
+/// Balances are then recalculated with the existing balance rules.
+/// Returns how many entries were updated.
+Future<int> assignAccountToEntries(AppDatabase db, List<String> entryIds, String accountId) async {
+  final now = DateTime.now();
+  var updated = 0;
+  await db.transaction(() async {
+    for (final id in entryIds) {
+      final e = await db.entryDao.getById(id);
+      if (e == null || e.deletedAt != null || e.accountId != null || e.cardId != null) continue;
+      if (!accountMovingKinds.contains(e.kind)) continue;
+      await (db.update(db.entriesTable)..where((x) => x.id.equals(id))).write(
+        EntriesTableCompanion(
+          accountId: Value(accountId),
+          version: Value(e.version + 1),
+          updatedAt: Value(now),
+        ),
+      );
+      updated++;
+    }
+  });
+  if (updated > 0) await db.accountDao.recalculateAccountBalance(accountId);
+  return updated;
+}

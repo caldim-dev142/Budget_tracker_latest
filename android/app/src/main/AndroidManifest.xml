@@ -34,6 +34,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Tier 2 #13: "Share" a bank SMS to CalBudget (text only, no SMS permission) -->
+            <intent-filter android:label="Add to CalBudget">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
         </activity>
         <!-- flutter_local_notifications: deliver scheduled reminders and restore them after reboot -->
         <receiver

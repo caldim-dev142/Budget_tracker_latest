@@ -1,5 +1,55 @@
 package com.caldim.budgettracker
 
+import android.content.Intent
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterFragmentActivity()
+/**
+ * Tier 2 #13: receives text shared to CalBudget (e.g. a bank SMS shared from
+ * the Messages app). The text is only handed to Flutter, which turns it into
+ * a draft the user reviews. No SMS permission is used.
+ */
+class MainActivity : FlutterFragmentActivity() {
+    private var channel: MethodChannel? = null
+    private var pendingText: String? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "takeSharedText" -> {
+                        result.success(pendingText)
+                        pendingText = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        captureShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (captureShare(intent)) {
+            channel?.invokeMethod("sharedTextAvailable", null)
+        }
+    }
+
+    private fun captureShare(intent: Intent?): Boolean {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return false
+        if (intent.type?.startsWith("text/") != true) return false
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return false
+        pendingText = text.take(MAX_LEN)
+        // Consume it so recreating the activity does not deliver it twice.
+        intent.action = null
+        return true
+    }
+
+    companion object {
+        private const val CHANNEL = "com.caldim.budgettracker/share"
+        private const val MAX_LEN = 5000
+    }
+}

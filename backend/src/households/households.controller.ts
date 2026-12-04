@@ -13,7 +13,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { HouseholdsService } from './households.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateHouseholdDto, JoinHouseholdDto, UpdateHouseholdDto } from './dto/household.dto';
+import { CreateHouseholdDto, JoinHouseholdDto, UpdateHouseholdDto, SetMemberRoleDto } from './dto/household.dto';
 
 @ApiTags('households')
 @ApiBearerAuth()
@@ -68,6 +68,12 @@ export class HouseholdsController {
   @ApiOperation({ summary: 'Delete household and disassociate all members (Owner only)' })
   deleteHousehold(@Req() req: any) {
     return this.householdsService.deleteHousehold(req.user.userId);
+  }
+
+  @Patch('members/:memberId/role')
+  @ApiOperation({ summary: "Change a member's role: member or viewer (Owner only)" })
+  setMemberRole(@Req() req: any, @Param('memberId') memberId: string, @Body() body: SetMemberRoleDto) {
+    return this.householdsService.setMemberRole(req.user.userId, memberId, body.role);
   }
 
   @Delete('members/:memberId')

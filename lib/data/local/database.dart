@@ -40,6 +40,8 @@ part 'database.g.dart';
     AnnualTargetsTable,
     UsersTable,
     RecurringRulesTable,
+    LoansTable,
+    CategoryRulesTable,
   ],
   daos: [
     EntryDao,
@@ -58,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -104,6 +106,15 @@ class AppDatabase extends _$AppDatabase {
         if (from < 5) {
           // Schema v5: create recurring_rules table (no try/catch — failures must surface)
           await m.createTable(recurringRulesTable);
+        }
+        if (from < 6) {
+          // Schema v6 (Tier 2): goal target date, card interest/min payment,
+          // loans and category rules. Additive only - no existing data changes.
+          await m.addColumn(savingGoalsTable, savingGoalsTable.targetDate);
+          await m.addColumn(creditCardsTable, creditCardsTable.annualRateBps);
+          await m.addColumn(creditCardsTable, creditCardsTable.minPaymentPaise);
+          await m.createTable(loansTable);
+          await m.createTable(categoryRulesTable);
         }
         // Ensure 'local' bootstrap household has its system categories after any upgrade.
         // Auth household system cats are seeded by ensureUserHouseholdSeed() on login.

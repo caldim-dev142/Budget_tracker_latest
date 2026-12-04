@@ -8,6 +8,7 @@ import '../../../core/utils/money.dart';
 import '../../../core/utils/month.dart';
 import '../../auth/providers/auth_providers.dart';
 import 'budget_copy_service.dart';
+import '../../household/household_role.dart';
 
 /// Opens "Copy budget" for [target]. Returns true when budgets were written.
 Future<bool> openBudgetCopy(BuildContext context, YearMonth target) async {
@@ -110,6 +111,10 @@ class _BudgetCopyScreenState extends ConsumerState<BudgetCopyScreen> {
   bool _isApplied(_Line l) => l.include && (!l.candidate.targetHasBudget || _replaceExisting);
 
   Future<void> _apply() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     final amounts = <String, int>{};
     for (final l in _lines) {
       if (!_isApplied(l)) continue;

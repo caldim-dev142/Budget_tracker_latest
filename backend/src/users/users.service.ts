@@ -85,6 +85,12 @@ export class UsersService {
           await tx.plannedBill.deleteMany({ where: { householdId } });
           await tx.reserveLine.deleteMany({ where: { householdId } });
           await tx.annual_targets.deleteMany({ where: { household_id: householdId } });
+          // Tables added later (recurring rules, Tier 2, invites). Without these
+          // the household row could not be deleted (FK RESTRICT).
+          await (tx as any).recurringRule?.deleteMany?.({ where: { householdId } });
+          await (tx as any).categoryRule?.deleteMany?.({ where: { householdId } });
+          await (tx as any).loan?.deleteMany?.({ where: { householdId } });
+          await (tx as any).householdInvite?.deleteMany?.({ where: { householdId } });
           await tx.household.delete({ where: { id: householdId } }).catch(() => {});
         });
       }

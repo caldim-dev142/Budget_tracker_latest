@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../data/local/database.dart';
+import '../../categorize/category_rules.dart';
 import 'csv_import_parser.dart';
 
 const _uuid = Uuid();
@@ -20,6 +21,18 @@ class PreviewRow {
 
   /// User's choice. Invalid and closed-month rows can never be imported.
   bool include;
+
+  /// Category picked by an auto-categorisation rule (Tier 2 #11); null means
+  /// the default category chosen on the mapping screen is used.
+  String? ruleCategoryId;
+  String? rulePattern;
+
+  /// Re-applies [matcher] (e.g. after the user created a rule from a row).
+  void applyRules(CategoryMatcher? matcher) {
+    final rule = (matcher == null || row.kind == null) ? null : matcher.match(row.description, row.kind!);
+    ruleCategoryId = rule?.categoryId;
+    rulePattern = rule?.pattern;
+  }
 
   bool get importable => row.isValid && !monthClosed;
 }
@@ -42,7 +55,11 @@ class CsvImportService {
 
   /// Flags duplicates (inside the file and against existing entries) and rows
   /// that fall in closed months.
-  Future<List<PreviewRow>> annotate(List<MappedRow> rows, {required String householdId}) async {
+  Future<List<PreviewRow>> annotate(
+    List<MappedRow> rows, {
+    required String householdId,
+    CategoryMatcher? matcher,
+  }) async {
     final dated = rows.where((r) => r.isValid && r.date != null).toList();
     final exactExisting = <String>{};
     final looseExisting = <String>{};
@@ -96,7 +113,7 @@ class CsvImportService {
       } else {
         dup = DuplicateLevel.none;
       }
-      out.add(PreviewRow(row: r, duplicate: dup, monthClosed: closedMonths.contains(ym)));
+      out.add(PreviewRow(row: r, duplicate: dup, monthClosed: closedMonths.contains(ym))..applyRules(matcher));
     }
     return out;
   }
@@ -141,7 +158,7 @@ class CsvImportService {
                 EntriesTableCompanion.insert(
                   id: _uuid.v4(),
                   householdId: householdId,
-                  categoryId: r.kind == 'income' ? incomeCategoryId : spendingCategoryId,
+                  categoryId: p.ruleCategoryId ?? (r.kind == 'income' ? incomeCategoryId : spendingCategoryId),
                   kind: r.kind!,
                   accountId: Value(accountId),
                   entryDate: DateTime(d.year, d.month, d.day, 12),

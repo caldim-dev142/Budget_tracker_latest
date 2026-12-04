@@ -11,9 +11,12 @@ import '../../../core/utils/money.dart';
 import '../../../data/local/database.dart';
 import '../../../domain/entities/entry.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../categorize/category_rules.dart';
+import '../../categorize/category_rules_screen.dart';
 import '../providers/transactions_providers.dart';
 import 'csv_import_parser.dart';
 import 'csv_import_service.dart';
+import '../../household/household_role.dart';
 
 const _maxFileBytes = 10 * 1024 * 1024; // 10 MB
 
@@ -158,7 +161,15 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     );
     try {
       final mapped = await compute(mapRowsInIsolate, (_rows, mapping));
-      final preview = await ref.read(csvImportServiceProvider).annotate(mapped, householdId: _householdId);
+      CategoryMatcher? matcher;
+      try {
+        matcher = await loadCategoryMatcher(ref.read(appDatabaseProvider), _householdId);
+      } catch (_) {
+        matcher = null; // rules are optional; import still works with defaults
+      }
+      final preview = await ref
+          .read(csvImportServiceProvider)
+          .annotate(mapped, householdId: _householdId, matcher: matcher);
       if (!mounted) return;
       setState(() {
         _preview = preview;
@@ -172,6 +183,10 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   }
 
   Future<void> _import() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
     final preview = _preview;
     if (preview == null) return;
     final selected = preview.where((p) => p.include && p.importable).toList();
@@ -225,10 +240,25 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     }
   }
 
+  /// Android back: from the preview go back to the column mapping instead of
+  /// leaving the import; never leave while an import is being written.
+  Widget _guard(Widget child) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _busy) return;
+          if (_preview != null) {
+            setState(() => _preview = null);
+          } else {
+            Navigator.of(context).pop();
+          }
+        },
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
-    return Scaffold(
+    return _guard(Scaffold(
       appBar: AppBar(
         title: Text(preview == null ? 'Import CSV' : 'Preview import'),
         leading: preview == null
@@ -243,7 +273,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       body: _busy
           ? const Center(child: CircularProgressIndicator())
           : (preview == null ? _mappingView(context) : _previewView(context, preview)),
-    );
+    ));
   }
 
   // ── Mapping ───────────────────────────────────────────────────────────────
@@ -349,7 +379,10 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
           DropdownButtonFormField<String>(
             initialValue: _spendingCat,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Category for expenses'),
+            decoration: const InputDecoration(
+              labelText: 'Category for expenses',
+              helperText: 'Used when none of your auto-categorise rules match',
+            ),
             items: [for (final c in spendOnly) DropdownMenuItem(value: c.id, child: Text(c.name))],
             onChanged: (v) => setState(() => _spendingCat = v),
           ),
@@ -357,7 +390,10 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
           DropdownButtonFormField<String>(
             initialValue: _incomeCat,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Category for income'),
+            decoration: const InputDecoration(
+              labelText: 'Category for income',
+              helperText: 'Used when none of your auto-categorise rules match',
+            ),
             items: [for (final c in incomeOnly) DropdownMenuItem(value: c.id, child: Text(c.name))],
             onChanged: (v) => setState(() => _incomeCat = v),
           ),
@@ -414,6 +450,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     final dups = preview.where((p) => p.row.isValid && p.duplicate != DuplicateLevel.none).length;
     final closed = preview.where((p) => p.row.isValid && p.monthClosed).length;
     final ready = preview.where((p) => p.include && p.importable).length;
+    final byRule = preview.where((p) => p.importable && p.ruleCategoryId != null).length;
+    final catNames = {
+      for (final c in ref.watch(activeCategoriesProvider(EntryKind.spending)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
+      for (final c in ref.watch(activeCategoriesProvider(EntryKind.income)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
+    };
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -430,6 +471,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                 if (dups > 0) Chip(label: Text('$dups possible duplicates')),
                 if (invalid > 0) Chip(label: Text('$invalid invalid')),
                 if (closed > 0) Chip(label: Text('$closed in closed months')),
+                if (byRule > 0) Chip(avatar: const Icon(Icons.auto_awesome_rounded, size: 16), label: Text('$byRule categorised by rules')),
+                Text(
+                  'Long-press a row to make a rule from its description.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
               ],
             ),
           );
@@ -445,7 +491,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         ];
         final isIncome = r.kind == 'income';
         final dateText = r.date == null ? '—' : '${r.date!.day}/${r.date!.month}/${r.date!.year}';
-        return CheckboxListTile(
+        final catId = p.ruleCategoryId ?? (isIncome ? _incomeCat : _spendingCat);
+        final catText = catId == null ? '' : ' · ${catNames[catId] ?? 'Category'}${p.ruleCategoryId != null ? ' (rule)' : ''}';
+        return GestureDetector(
+          onLongPress: r.isValid && r.kind != null ? () => _ruleFromRow(p) : null,
+          child: CheckboxListTile(
           key: ValueKey(r.line),
           value: p.importable && p.include,
           onChanged: p.importable ? (v) => setState(() => p.include = v ?? false) : null,
@@ -457,7 +507,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            warnings.isEmpty ? 'Line ${r.line} · $dateText' : 'Line ${r.line} · $dateText · ${warnings.join(' · ')}',
+            warnings.isEmpty
+                ? 'Line ${r.line} · $dateText$catText'
+                : 'Line ${r.line} · $dateText$catText · ${warnings.join(' · ')}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: warnings.isEmpty ? null : (r.isValid ? Colors.orange.shade800 : cs.error)),
@@ -471,8 +523,35 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                   ),
                 )
               : null,
+          ),
         );
       },
     );
+  }
+
+  /// Long-press on a preview row: create a rule from its description, then
+  /// re-categorise every row with the updated rules.
+  Future<void> _ruleFromRow(PreviewRow p) async {
+    final saved = await showCategoryRuleEditor(
+      context,
+      initialPattern: p.row.description,
+      initialKind: p.row.kind,
+      initialCategoryId: p.ruleCategoryId ?? (p.row.kind == 'income' ? _incomeCat : _spendingCat),
+    );
+    if (!saved || !mounted) return;
+    CategoryMatcher? matcher;
+    try {
+      matcher = await loadCategoryMatcher(ref.read(appDatabaseProvider), _householdId);
+    } catch (_) {
+      matcher = null;
+    }
+    if (!mounted) return;
+    final preview = _preview;
+    if (preview == null) return;
+    setState(() {
+      for (final row in preview) {
+        row.applyRules(matcher);
+      }
+    });
   }
 }
