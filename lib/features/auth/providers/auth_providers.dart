@@ -15,9 +15,9 @@ import '../../../core/services/sync_service.dart';
 /// Production backend URL supplied at compile-time via --dart-define=BACKEND_URL=https://...
 const String kBackendUrl = String.fromEnvironment(
   'BACKEND_URL',
-  defaultValue: 'https://caldimproducts.com/budgettracker',
+  defaultValue: 'https://caldimproducts.com/Budgettracker_new',
 );
-const String kDefaultServerUrl = 'https://caldimproducts.com/budgettracker';
+const String kDefaultServerUrl = 'https://caldimproducts.com/Budgettracker_new';
 
 /// Loopback / emulator hosts that may still be reached over plain HTTP.
 ///
