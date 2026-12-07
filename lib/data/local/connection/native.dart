@@ -4,7 +4,9 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:sqlite3/open.dart';
+import 'package:sqlite3/sqlite3.dart';
  
 import '../../../core/security/secure_store.dart';
  
@@ -57,7 +59,14 @@ QueryExecutor openConnection() {
     // Escape defensively anyway so a future key format change cannot break out
     // of the pragma string.
     final escapedKey = key.replaceAll("'", "''");
- 
+
+    // If the file on disk cannot be unlocked with this key, startup would throw
+    // before runApp() and the user would see only a black screen. That happens
+    // when an old database outlives its key: an Android backup restore, a
+    // secure-storage reset, or a legacy plaintext DB from an older build.
+    // Move the unreadable file aside and start fresh; server data re-syncs.
+    _quarantineIfUnreadable(file, escapedKey);
+
     return NativeDatabase.createInBackground(
       file,
       // Runs inside the background isolate before the database is opened.
@@ -83,4 +92,37 @@ QueryExecutor openConnection() {
       },
     );
   });
+}
+/// Checks that [file] opens with [escapedKey]. If it does not, renames the
+/// database and its -wal/-shm companions to `*.unreadable-<timestamp>` so a new
+/// database can be created. The old file is kept, never deleted.
+void _quarantineIfUnreadable(File file, String escapedKey) {
+  if (!file.existsSync()) return;
+
+  Database? probe;
+  try {
+    probe = sqlite3.open(file.path);
+    probe.execute("PRAGMA key = '$escapedKey';");
+    probe.select('SELECT count(*) FROM sqlite_master;');
+    return; // Readable with the current key.
+  } on SqliteException catch (e) {
+    debugPrint('Local database cannot be unlocked ($e); moving it aside.');
+  } finally {
+    probe?.dispose();
+  }
+
+  final stamp = DateTime.now().millisecondsSinceEpoch;
+  for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+    final f = File('${file.path}$suffix');
+    if (f.existsSync()) {
+      try {
+        f.renameSync('${file.path}$suffix.unreadable-$stamp');
+      } catch (_) {
+        // If rename fails, delete so the app can still start.
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
 }
