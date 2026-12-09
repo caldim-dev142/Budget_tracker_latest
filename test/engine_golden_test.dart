@@ -65,7 +65,7 @@ void main() {
         ),
       ];
       final net = RollupEngine.netAdjustments(
-        YearMonth(2023, 11),
+        const YearMonth(2023, 11),
         entries,
         isDeductionLookup: (catId) => false,
       );
@@ -87,7 +87,7 @@ void main() {
         ),
       ];
       final net = RollupEngine.netAdjustments(
-        YearMonth(2023, 11),
+        const YearMonth(2023, 11),
         entries,
         isDeductionLookup: (catId) => catId == 'cat_outflow',
       );
@@ -131,7 +131,7 @@ void main() {
         ),
       ];
       final net = RollupEngine.netAdjustments(
-        YearMonth(2023, 11),
+        const YearMonth(2023, 11),
         entries,
         isDeductionLookup: (catId) => catId == 'cat_lending',
       );

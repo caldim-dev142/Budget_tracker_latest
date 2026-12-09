@@ -52,9 +52,9 @@ void main() {
           householdId: householdId,
           name: 'Salary',
           kind: 'income',
-          needOrWant: drift.Value('need'),
-          isSystem: drift.Value(false),
-          sortOrder: drift.Value(0),
+          needOrWant: const drift.Value('need'),
+          isSystem: const drift.Value(false),
+          sortOrder: const drift.Value(0),
         ),
       );
 
@@ -218,9 +218,9 @@ void main() {
           householdId: 'hh-crash-test',
           name: 'Groceries',
           kind: 'spending',
-          needOrWant: drift.Value('need'),
-          isSystem: drift.Value(false),
-          sortOrder: drift.Value(0),
+          needOrWant: const drift.Value('need'),
+          isSystem: const drift.Value(false),
+          sortOrder: const drift.Value(0),
         ),
       );
 
@@ -275,9 +275,9 @@ void main() {
           householdId: householdId,
           name: 'Dining',
           kind: 'spending',
-          needOrWant: drift.Value('want'),
-          isSystem: drift.Value(false),
-          sortOrder: drift.Value(0),
+          needOrWant: const drift.Value('want'),
+          isSystem: const drift.Value(false),
+          sortOrder: const drift.Value(0),
         ),
       );
 
@@ -377,9 +377,9 @@ void main() {
             householdId: householdId,
             name: 'Fuel',
             kind: 'spending',
-            needOrWant: drift.Value('need'),
-            isSystem: drift.Value(false),
-            sortOrder: drift.Value(0),
+            needOrWant: const drift.Value('need'),
+            isSystem: const drift.Value(false),
+            sortOrder: const drift.Value(0),
           ),
         );
       }
@@ -482,8 +482,8 @@ void main() {
       const savingPaise = 2000000;        // ₹20,000
       const adjustmentPaise = 500000;     // ₹5,000 (positive inflow)
 
-      final totalOutflowPaise = spendingPaise + protectionPaise + savingPaise;
-      final remainingPaise = availablePaise - totalOutflowPaise + adjustmentPaise;
+      const totalOutflowPaise = spendingPaise + protectionPaise + savingPaise;
+      const remainingPaise = availablePaise - totalOutflowPaise + adjustmentPaise;
 
       expect(availablePaise, 9000000);
       expect(totalOutflowPaise, 7500000);
@@ -491,7 +491,7 @@ void main() {
 
       // Rollover to next month
       const currentReservesPaise = 500000; // ₹5,000
-      final rolloverClosing = availablePaise - currentReservesPaise;
+      const rolloverClosing = availablePaise - currentReservesPaise;
       expect(rolloverClosing, 8500000); // ₹85,000 closing
     });
   });

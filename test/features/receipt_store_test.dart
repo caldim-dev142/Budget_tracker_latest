@@ -2,7 +2,6 @@
 // Run: flutter test test/features/receipt_store_test.dart
 
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';

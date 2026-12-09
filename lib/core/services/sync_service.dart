@@ -210,8 +210,33 @@ class SyncService {
     });
   }
 
-  /// Fire-and-forget background sync triggered on any data mutation
-  Future<void> triggerSync() async {
+  /// How long [triggerSync] waits for more edits before syncing. Each sync
+  /// pushes and pulls the whole household, so a burst of edits (a CSV import,
+  /// a split, several quick entries) used to cost one full round trip EACH.
+  /// Waiting briefly folds the burst into one sync (performance audit
+  /// 2026-12-07). Explicit "Sync now" / login / logout call [syncAllQueue]
+  /// directly and are not delayed.
+  static const syncDebounce = Duration(seconds: 2);
+  Timer? _debounceTimer;
+  Completer<void>? _debounceCompleter;
+
+  /// Fire-and-forget background sync triggered on any data mutation.
+  /// Calls within [syncDebounce] of each other share one sync.
+  Future<void> triggerSync() {
+    final completer = _debounceCompleter ??= Completer<void>();
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(syncDebounce, () {
+      _debounceTimer = null;
+      final c = _debounceCompleter;
+      _debounceCompleter = null;
+      _runTriggeredSync().whenComplete(() {
+        if (c != null && !c.isCompleted) c.complete();
+      });
+    });
+    return completer.future;
+  }
+
+  Future<void> _runTriggeredSync() async {
     if (_isSyncing) {
       _hasPendingSync = true;
       return;

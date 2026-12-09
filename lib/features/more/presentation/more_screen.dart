@@ -13,6 +13,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../household/household_role.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/theme/app_reveal.dart';
 
 
 class MoreScreen extends ConsumerStatefulWidget {
@@ -142,7 +143,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       appBar: AppBar(title: const Text('More Hub')),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        children: [
+        children: AppReveal.stagger([
           // Month Close Rollover Section
           PressableScale(
             borderRadius: BorderRadius.circular(18),
@@ -264,7 +265,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             },
           ),
           const SizedBox(height: 80),
-        ],
+        ], stepMs: 45),
       ),
     );
   }

@@ -132,6 +132,7 @@ model Entry {
   splits      Entry[]     @relation("EntrySplits")
 
   @@index([householdId])
+  @@index([householdId, entryDate]) // month / range reports and engine (perf audit 2026-12-07)
   @@index([accountId])
   @@index([cardId])
   @@index([parentId])

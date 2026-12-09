@@ -14,6 +14,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { parse as parseQueryString } from 'querystring';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { resolveBodyLimitBytes } from './common/body-limit';
 
 // Sentry initialization — must happen as early as possible before Nest app creation.
 // If SENTRY_DSN is unset (local dev, CI), Sentry cleanly no-ops without error.
@@ -72,6 +73,10 @@ async function bootstrap() {
       // header on a directly-exposed server lets anyone spoof their IP and
       // sidestep the throttler entirely.
       trustProxy: process.env.TRUST_PROXY === 'true',
+      // PERFORMANCE/AVAILABILITY: the app pushes the household's full state on
+      // sync, so a long-lived household easily exceeds Fastify's 1 MiB default
+      // and every sync then fails with 413 forever. Configurable, default 10 MiB.
+      bodyLimit: resolveBodyLimitBytes(process.env.BODY_LIMIT_MB),
     }),
     // Body parsers are registered explicitly below (Nest's automatic JSON parser would collide
     // with the empty-body-tolerant parser and abort bootstrap with FST_ERR_CTP_ALREADY_PRESENT).

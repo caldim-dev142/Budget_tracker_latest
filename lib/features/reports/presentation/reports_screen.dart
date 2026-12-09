@@ -48,14 +48,14 @@ class ReportsScreen extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF0E7C7B), Color(0xFF00A887)],
+                  colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0E7C7B).withValues(alpha: 0.25),
+                    color: const Color(0xFF2F6FED).withValues(alpha: 0.25),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -203,10 +203,10 @@ class _ReportCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFE0F2F1),
+                  color: Color(0xFFE3EEFF),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: const Color(0xFF00897B), size: 22),
+                child: Icon(icon, color: const Color(0xFF2F6FED), size: 22),
               ),
               const SizedBox(width: 14),
               Expanded(

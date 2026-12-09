@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_reveal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -39,10 +40,10 @@ class AccountsScreen extends ConsumerWidget {
         ],
       ),
       body: accountsAsync.when(
-        loading: () => Padding(
-          padding: const EdgeInsets.all(16),
+        loading: () => const Padding(
+          padding: EdgeInsets.all(16),
           child: Column(
-            children: const [
+            children: [
               SkeletonLoader(width: double.infinity, height: 110, borderRadius: 18),
               SizedBox(height: 16),
               SkeletonLoader(width: double.infinity, height: 80, borderRadius: 18),
@@ -118,7 +119,7 @@ class AccountsScreen extends ConsumerWidget {
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
+            children: AppReveal.stagger([
               // Hero Net Worth / Total Available Card
               Card(
                 child: Container(
@@ -353,7 +354,7 @@ class AccountsScreen extends ConsumerWidget {
 
               // ─── To be Paid (Planned Bills) ────────────────────────────────
               _buildToBePaidSection(context, ref),
-            ],
+            ], stepMs: 60),
           );
         },
       ),
@@ -399,7 +400,7 @@ class AccountsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: const [
                   DropdownMenuItem(value: 'bank', child: Text('Bank Account')),
@@ -535,7 +536,7 @@ class AccountsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: const [
                   DropdownMenuItem(value: 'bank', child: Text('Bank Account')),

@@ -28,10 +28,10 @@ void main() {
   // ─── Waterfall Engine Tests ────────────────────────────────────────────────
 
   group('WaterfallEngine', () {
-    MonthActuals _makeActuals(Map<String, dynamic> input) {
+    MonthActuals makeActuals(Map<String, dynamic> input) {
       final income = (input['income'] as int) - (input['incomeDeductions'] as int? ?? 0);
       return MonthActuals(
-        yearMonth: YearMonth(2023, 11),
+        yearMonth: const YearMonth(2023, 11),
         openingBalance: Money(input['openingBalance'] as int),
         lastMonthReserves: Money(input['lastMonthReserves'] as int),
         income: Money(income),
@@ -49,7 +49,7 @@ void main() {
 
     test('base_case: waterfall remaining equals golden fixture', () {
       final s = scenarios.firstWhere((s) => s['id'] == 'base_case');
-      final actuals = _makeActuals(s['input'] as Map<String, dynamic>);
+      final actuals = makeActuals(s['input'] as Map<String, dynamic>);
       final result = WaterfallEngine.compute(actuals);
       final expected = (s['expected'] as Map<String, dynamic>)['remaining'] as int;
       expect(result.remaining.paise, equals(expected),
@@ -58,7 +58,7 @@ void main() {
 
     test('with_opening_balance: waterfall remaining correct', () {
       final s = scenarios.firstWhere((s) => s['id'] == 'with_opening_balance');
-      final actuals = _makeActuals(s['input'] as Map<String, dynamic>);
+      final actuals = makeActuals(s['input'] as Map<String, dynamic>);
       final result = WaterfallEngine.compute(actuals);
       final expected = (s['expected'] as Map<String, dynamic>)['remaining'] as int;
       expect(result.remaining.paise, equals(expected));
@@ -66,7 +66,7 @@ void main() {
 
     test('edge_negative_remaining: allows negative remaining', () {
       final s = scenarios.firstWhere((s) => s['id'] == 'edge_negative_remaining');
-      final actuals = _makeActuals(s['input'] as Map<String, dynamic>);
+      final actuals = makeActuals(s['input'] as Map<String, dynamic>);
       final result = WaterfallEngine.compute(actuals);
       final expected = (s['expected'] as Map<String, dynamic>)['remaining'] as int;
       expect(result.remaining.paise, equals(expected));
@@ -75,7 +75,7 @@ void main() {
 
     test('edge_zero_income: handles zero income month', () {
       final s = scenarios.firstWhere((s) => s['id'] == 'edge_zero_income');
-      final actuals = _makeActuals(s['input'] as Map<String, dynamic>);
+      final actuals = makeActuals(s['input'] as Map<String, dynamic>);
       final result = WaterfallEngine.compute(actuals);
       final expected = (s['expected'] as Map<String, dynamic>)['remaining'] as int;
       expect(result.remaining.paise, equals(expected));
@@ -83,23 +83,23 @@ void main() {
 
     test('edge_negative_adjustment: handles net negative adjustments', () {
       final s = scenarios.firstWhere((s) => s['id'] == 'edge_negative_adjustment');
-      final actuals = _makeActuals(s['input'] as Map<String, dynamic>);
+      final actuals = makeActuals(s['input'] as Map<String, dynamic>);
       final result = WaterfallEngine.compute(actuals);
       final expected = (s['expected'] as Map<String, dynamic>)['remaining'] as int;
       expect(result.remaining.paise, equals(expected));
     });
 
     test('waterfall result has 8 steps', () {
-      final actuals = MonthActuals(
+      const actuals = MonthActuals(
         yearMonth: YearMonth(2023, 11),
-        openingBalance: const Money(5000000),
-        lastMonthReserves: const Money(1000000),
-        income: const Money(8000000),
-        adjustments: const Money(500000),
-        spending: const Money(3000000),
-        protection: const Money(1000000),
-        saving: const Money(1000000),
-        reservesSetAside: const Money(2000000),
+        openingBalance: Money(5000000),
+        lastMonthReserves: Money(1000000),
+        income: Money(8000000),
+        adjustments: Money(500000),
+        spending: Money(3000000),
+        protection: Money(1000000),
+        saving: Money(1000000),
+        reservesSetAside: Money(2000000),
         totalAvailable: Money.zero,
         ccOutstanding: Money.zero,
         returnAwaited: Money.zero,
@@ -111,16 +111,16 @@ void main() {
 
     test('property: waterfall is balance-conserving (no money created/destroyed)', () {
       // Property: remaining = opening + reserves + income + adj - spend - prot - save - res
-      final actuals = MonthActuals(
+      const actuals = MonthActuals(
         yearMonth: YearMonth(2023, 11),
-        openingBalance: const Money(3000000),
-        lastMonthReserves: const Money(1000000),
-        income: const Money(9000000),
-        adjustments: const Money(-500000),
-        spending: const Money(4000000),
-        protection: const Money(2000000),
-        saving: const Money(1500000),
-        reservesSetAside: const Money(3000000),
+        openingBalance: Money(3000000),
+        lastMonthReserves: Money(1000000),
+        income: Money(9000000),
+        adjustments: Money(-500000),
+        spending: Money(4000000),
+        protection: Money(2000000),
+        saving: Money(1500000),
+        reservesSetAside: Money(3000000),
         totalAvailable: Money.zero,
         ccOutstanding: Money.zero,
         returnAwaited: Money.zero,
@@ -182,10 +182,10 @@ void main() {
     });
 
     test('budget_pct_zero: handles zero budget without division by zero', () {
-      final line = BudgetLine(
+      const line = BudgetLine(
         categoryId: 'test',
         budget: Money.zero,
-        actual: const Money(500000),
+        actual: Money(500000),
       );
       expect(line.pctUsed, equals(0.0));
       expect(line.isOverBudget, isFalse);
@@ -231,22 +231,22 @@ void main() {
     });
 
     group('netAdjustments sign logic', () {
-      final ym = YearMonth(2023, 11);
-      final catBorrow = const Category(
+      const ym = YearMonth(2023, 11);
+      const catBorrow = Category(
         id: 'cat_borrow',
         householdId: 'hh1',
         kind: EntryKind.adjustment,
         name: 'Borrow / Return',
         isDeduction: false,
       );
-      final catLending = const Category(
+      const catLending = Category(
         id: 'cat_lending',
         householdId: 'hh1',
         kind: EntryKind.adjustment,
         name: 'Lending / Return',
         isDeduction: true,
       );
-      final catCcBorrow = const Category(
+      const catCcBorrow = Category(
         id: 'cat_cc_borrow',
         householdId: 'hh1',
         kind: EntryKind.adjustment,
@@ -368,7 +368,7 @@ void main() {
       final snapshot = MonthSnapshot(
         id: 'test-snap',
         householdId: 'hh1',
-        yearMonth: YearMonth(2023, 11),
+        yearMonth: const YearMonth(2023, 11),
         openingBalance: const Money(5000000),
         lastMonthReserves: const Money(2000000),
         income: const Money(8000000),
@@ -396,17 +396,17 @@ void main() {
 
   group('MoneyFormatter', () {
     test('formats with Indian digit grouping', () {
-      final m = const Money(15541900); // ₹1,55,419.00
+      const m = Money(15541900); // ₹1,55,419.00
       expect(MoneyFormatter.formatCompact(m), contains('1,55,419'));
     });
 
     test('signed format shows + for positive', () {
-      final m = const Money(100000);
+      const m = Money(100000);
       expect(MoneyFormatter.formatSigned(m), startsWith('+'));
     });
 
     test('signed format shows - for negative', () {
-      final m = const Money(-100000);
+      const m = Money(-100000);
       expect(MoneyFormatter.formatSigned(m), startsWith('-'));
     });
 

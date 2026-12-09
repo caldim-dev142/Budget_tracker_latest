@@ -104,7 +104,7 @@ void main() {
     });
 
     test('4. UTF-8 BOM is correctly applied', () {
-      final plain = 'ID,Date,Category\n1,2026-09-25,₹100';
+      const plain = 'ID,Date,Category\n1,2026-09-25,₹100';
       final withBom = ensureUtf8Bom(plain);
       expect(withBom.startsWith('\uFEFF'), isTrue);
 
