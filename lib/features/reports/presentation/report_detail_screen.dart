@@ -250,9 +250,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
         final cat = categories.where((c) => c.id == b.categoryId).firstOrNull;
         if (cat != null) {
           final amt = b.amountPaise / 100.0;
-          if (cat.kind == 'spending') spendingBudget += amt;
-          else if (cat.kind == 'protection') protectionBudget += amt;
-          else if (cat.kind == 'saving') savingBudget += amt;
+          if (cat.kind == 'spending') {
+            spendingBudget += amt;
+          } else if (cat.kind == 'protection') {
+            protectionBudget += amt;
+          } else if (cat.kind == 'saving') {
+            savingBudget += amt;
+          }
         }
       }
       final totalBudget = spendingBudget + protectionBudget + savingBudget;
@@ -1061,9 +1065,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Row(
+              const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
+                children: [
                   _DotLegendItem(color: Color(0xFF00A887), label: 'Inflow (Income)'),
                   SizedBox(width: 24),
                   _DotLegendItem(color: Color(0xFF8B5CF6), label: 'Outflow (Spending)'),
@@ -1156,8 +1160,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   color: cs.surfaceContainerHigh.withValues(alpha: 0.5),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 ),
-                child: Row(
-                  children: const [
+                child: const Row(
+                  children: [
                     Expanded(flex: 2, child: Text('Month', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                     Expanded(flex: 3, child: Text('Income', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF00A887)))),
                     Expanded(flex: 3, child: Text('Outflow', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF8B5CF6)))),
@@ -1418,8 +1422,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   color: cs.surfaceContainerHigh.withValues(alpha: 0.5),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 ),
-                child: Row(
-                  children: const [
+                child: const Row(
+                  children: [
                     Expanded(flex: 4, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                     Expanded(flex: 3, child: Text('Amount', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                     Expanded(flex: 2, child: Text('Share', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
@@ -2112,9 +2116,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
+        const Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             _DotLegendItem(color: Color(0xFF10B981), label: 'Total Inflow'),
             SizedBox(width: 24),
             _DotLegendItem(color: Color(0xFFEF4444), label: 'Total Outflow'),
@@ -2400,7 +2404,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 ),
               ),
             );
-          })).toList(),
+          })),
           const Divider(height: 32),
         ],
         // ── Summary Metric Grid ────────────────────────────────────────────

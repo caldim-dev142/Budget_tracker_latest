@@ -16,6 +16,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/dashboard_providers.dart';
 import '../../recurring/presentation/recurring_due_card.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// Annual Targets overview — displayed on dashboard as a quick summary.
 final _dashAnnualTargetsProvider = StreamProvider.autoDispose
@@ -95,7 +96,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               data: (vm) => SliverList(
-                delegate: SliverChildListDelegate([
+                delegate: SliverChildListDelegate(AppReveal.stagger([
                   _HeroRemaining(waterfall: vm.waterfall),
                   if (vm.snapshot?.isClosed == true && vm.snapshot!.reconciliationDifference.paise != 0) ...[
                     const SizedBox(height: 16),
@@ -117,7 +118,7 @@ class DashboardScreen extends ConsumerWidget {
                   if (vm.layerBudgets.isNotEmpty)
                     _LayerBudgetsSection(budgets: vm.layerBudgets),
                   const SizedBox(height: 84), // FAB clearance
-                ]),
+                ])),
               ),
             ),
           ],
@@ -141,11 +142,15 @@ class _HeroRemaining extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF044D3A), // Dark forest green from Dashboard.png
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
+            ),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF044D3A).withValues(alpha: 0.25),
+                color: const Color(0xFF2F6FED).withValues(alpha: 0.28),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
@@ -163,13 +168,13 @@ class _HeroRemaining extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(
-                          color: Color(0xFF00796B),
+                          color: Color(0x33FFFFFF),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.account_balance_wallet_outlined,
                           size: 18,
-                          color: Color(0xFF80E2D0),
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -194,8 +199,9 @@ class _HeroRemaining extends StatelessWidget {
               const SizedBox(height: 16),
               MoneyText(
                 waterfall.remaining,
+                countUp: true,
                 style: TextStyle(
-                  color: waterfall.remaining.isNegative ? const Color(0xFFFF8A80) : Colors.white,
+                  color: waterfall.remaining.isNegative ? const Color(0xFFFFC9C0) : Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 36,
                   letterSpacing: -0.5,
@@ -210,13 +216,13 @@ class _HeroRemaining extends StatelessWidget {
                   _HeroSubMetric(
                     label: 'Income',
                     amount: waterfall.income,
-                    color: const Color(0xFF00E676),
+                    color: const Color(0xFFA8F5CB),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
                   _HeroSubMetric(
                     label: 'Spending',
                     amount: waterfall.spending,
-                    color: const Color(0xFFFF6B6B),
+                    color: const Color(0xFFFFC9C0),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
                   _HeroSubMetric(
@@ -261,6 +267,7 @@ class _HeroSubMetric extends StatelessWidget {
         const SizedBox(height: 2),
         MoneyText(
           amount,
+          countUp: true,
           style: TextStyle(
             color: color,
             fontWeight: FontWeight.w700,
@@ -804,13 +811,13 @@ class _AccountsPanel extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2F1),
+                        color: const Color(0xFFE3EEFF),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.account_balance_outlined,
                         size: 20,
-                        color: Color(0xFF00796B),
+                        color: Color(0xFF1F5BD6),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -831,7 +838,7 @@ class _AccountsPanel extends StatelessWidget {
                     child: Text(
                       'View All',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: const Color(0xFF00897B),
+                            color: const Color(0xFF2F6FED),
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_reveal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -307,12 +308,16 @@ class _EntriesList extends ConsumerWidget {
               );
             }
             final entry = item as EntriesTableData;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _EntryTile(
-                entry: entry,
-                catMap: catMap,
-                isSplit: entry.parentId != null || splitAnchors.contains(entry.id),
+            return AppReveal(
+              delay: Duration(milliseconds: idx < 8 ? idx * 40 : 0),
+              dy: 10,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _EntryTile(
+                  entry: entry,
+                  catMap: catMap,
+                  isSplit: entry.parentId != null || splitAnchors.contains(entry.id),
+                ),
               ),
             );
           },

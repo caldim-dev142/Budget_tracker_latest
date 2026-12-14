@@ -16,6 +16,9 @@ class MoneyText extends StatelessWidget {
   final TextStyle? style;
   final bool animate;
 
+  /// When true the number counts up from zero the first time it appears.
+  final bool countUp;
+
   const MoneyText(
     this.money, {
     super.key,
@@ -24,6 +27,7 @@ class MoneyText extends StatelessWidget {
     this.compact = true,
     this.style,
     this.animate = true,
+    this.countUp = false,
   });
 
   @override
@@ -46,8 +50,13 @@ class MoneyText extends StatelessWidget {
     }
 
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: money.paise.toDouble()),
-      duration: FluidMotion.settleDuration,
+      tween: Tween<double>(
+        begin: countUp ? 0.0 : null,
+        end: money.paise.toDouble(),
+      ),
+      duration: countUp
+          ? const Duration(milliseconds: 900)
+          : FluidMotion.settleDuration,
       curve: FluidMotion.settleCurve,
       builder: (context, currentPaise, child) {
         final animatedMoney = Money(currentPaise.round());

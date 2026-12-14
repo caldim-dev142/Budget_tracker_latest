@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_reveal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -180,7 +181,7 @@ class BudgetScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
-                      value: kind,
+                      initialValue: kind,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Category Type'),
                       items: const [
@@ -220,7 +221,7 @@ class BudgetScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String?>(
-                      value: needOrWant,
+                      initialValue: needOrWant,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Classification'),
                       items: const [
@@ -413,7 +414,7 @@ class _BudgetPlannerTabState extends ConsumerState<_BudgetPlannerTab> {
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-            children: [
+            children: AppReveal.stagger([
               if (!monthHasBudget) ...[
                 Card(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -637,7 +638,7 @@ class _BudgetPlannerTabState extends ConsumerState<_BudgetPlannerTab> {
                     isSearching: isSearching,
                   );
                 }),
-            ],
+            ], stepMs: 45),
           );
         },
       ),
@@ -828,20 +829,20 @@ class _BudgetGroupCard extends ConsumerWidget {
                           }
                         },
                         itemBuilder: (_) => [
-                          PopupMenuItem(
+                          const PopupMenuItem(
                             value: 'set_budget',
                             child: Row(
-                              children: const [
+                              children: [
                                 Icon(Icons.edit_outlined, size: 16),
                                 SizedBox(width: 8),
                                 Text('Set Monthly Budget'),
                               ],
                             ),
                           ),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                             value: 'edit_cat',
                             child: Row(
-                              children: const [
+                              children: [
                                 Icon(Icons.drive_file_rename_outline_rounded, size: 16),
                                 SizedBox(width: 8),
                                 Text('Edit Category'),
@@ -878,10 +879,10 @@ class _BudgetGroupCard extends ConsumerWidget {
                             ),
                           ),
                           if (!cat.isSystem)
-                            PopupMenuItem(
+                            const PopupMenuItem(
                               value: 'delete_cat',
                               child: Row(
-                                children: const [
+                                children: [
                                   Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
                                   SizedBox(width: 8),
                                   Text('Delete Category', style: TextStyle(color: Colors.red)),
@@ -1154,7 +1155,7 @@ class _BudgetGroupCard extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  value: kind,
+                  initialValue: kind,
                   decoration: const InputDecoration(labelText: 'Category Type'),
                   items: const [
                     DropdownMenuItem(value: 'spending', child: Text('Expense (Spending)')),
@@ -1185,7 +1186,7 @@ class _BudgetGroupCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
-                  value: needOrWant,
+                  initialValue: needOrWant,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Classification'),
                   items: const [

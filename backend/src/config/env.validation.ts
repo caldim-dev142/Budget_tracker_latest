@@ -64,6 +64,8 @@ export const envValidationSchema = Joi.object({
   // Set true ONLY when running behind a reverse proxy you control, so the
   // throttler reads the real client IP from X-Forwarded-For.
   TRUST_PROXY: Joi.string().valid('true', 'false').default('false'),
+  // Largest accepted request body in MB (full-state sync payloads). 1–50.
+  BODY_LIMIT_MB: Joi.number().integer().min(1).max(50).default(10),
 
   // ─── Firebase / Google Sign-In ──────────────────────────────────────────────
   // Optional so local development without Google Sign-In still boots, but the

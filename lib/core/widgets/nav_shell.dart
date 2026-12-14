@@ -57,12 +57,12 @@ class NavShell extends StatelessWidget {
         child: NavigationBar(
           selectedIndex: selectedIndex.clamp(0, _tabs.length - 1),
           onDestinationSelected: (i) => context.go(_tabs[i].path),
-          indicatorColor: const Color(0xFFE0F2F1),
+          indicatorColor: const Color(0xFFE3EEFF),
           destinations: _tabs
               .map(
                 (t) => NavigationDestination(
                   icon: Icon(t.icon, color: const Color(0xFF78909C)),
-                  selectedIcon: Icon(t.activeIcon, color: const Color(0xFF00897B)),
+                  selectedIcon: Icon(t.activeIcon, color: const Color(0xFF2F6FED)),
                   label: t.label,
                 ),
               )
@@ -80,12 +80,12 @@ class _GlobalFab extends StatelessWidget {
     return PressableScale(
       borderRadius: BorderRadius.circular(18),
       onTap: () => _showAddSheet(context),
-      child: FloatingActionButton(
+      child: const FloatingActionButton(
         heroTag: 'global-fab',
         onPressed: null, // Gesture handled by PressableScale
         tooltip: 'Add',
         elevation: 4,
-        child: const Icon(Icons.add_rounded, size: 28),
+        child: Icon(Icons.add_rounded, size: 28),
       ),
     );
   }

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
-/// Material 3 AppTheme seeded from deep teal #0E7C7B (doc 08 §2).
+/// Material 3 AppTheme, "Sky Fresh" look: a light, airy blue and white theme.
 /// One seed → both light and dark ColorScheme via ColorScheme.fromSeed.
 /// Semantic extension tokens added for income/spending/protection/saving/overBudget.
 class AppTheme {
   AppTheme._();
 
-  static const _seedColor = Color(0xFF0E7C7B);
+  static const _seedColor = Color(0xFF2F6FED);
 
   // Semantic layer colours (light)
   static const incomeColorLight = Color(0xFF2E7D32);       // green 600
@@ -27,6 +27,16 @@ class AppTheme {
     final base = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
+    ).copyWith(
+      primary: const Color(0xFF2F6FED),
+      onPrimary: Colors.white,
+      primaryContainer: const Color(0xFFE3EEFF),
+      onPrimaryContainer: const Color(0xFF17448F),
+      surface: Colors.white,
+      onSurface: const Color(0xFF14223A),
+      onSurfaceVariant: const Color(0xFF54657F),
+      outlineVariant: const Color(0xFFD6E4F5),
+      surfaceContainerLowest: Colors.white,
     );
     return _build(base);
   }
@@ -45,8 +55,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      fontFamily: 'Inter',
-      scaffoldBackgroundColor: isDark ? const Color(0xFF0F1413) : const Color(0xFFF6F8F8),
+      fontFamily: 'PlusJakartaSans',
+      scaffoldBackgroundColor: isDark ? const Color(0xFF0E141C) : const Color(0xFFF1F7FF),
 
       textTheme: _buildTextTheme(scheme),
 
@@ -54,7 +64,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: isDark ? 0 : 0.5,
         shadowColor: scheme.shadow.withValues(alpha: 0.08),
-        color: isDark ? const Color(0xFF1B2220) : Colors.white,
+        color: isDark ? const Color(0xFF16202B) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
@@ -75,7 +85,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         titleTextStyle: TextStyle(
-          fontFamily: 'Inter',
+          fontFamily: 'PlusJakartaSans',
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: scheme.onSurface,
@@ -97,13 +107,13 @@ class AppTheme {
 
       // NavigationBar (bottom nav)
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF141A19) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF121A24) : Colors.white,
         elevation: 3,
         height: 68,
         indicatorColor: scheme.primaryContainer,
         labelTextStyle: WidgetStateTextStyle.resolveWith(
           (states) => TextStyle(
-            fontFamily: 'Inter',
+            fontFamily: 'PlusJakartaSans',
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w600
@@ -143,7 +153,7 @@ class AppTheme {
           vertical: 14,
         ),
         filled: true,
-        fillColor: isDark ? const Color(0xFF18201E) : scheme.surfaceContainerLowest,
+        fillColor: isDark ? const Color(0xFF141C26) : scheme.surfaceContainerLowest,
       ),
 
       // Chips
@@ -161,6 +171,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          minimumSize: const Size(64, 48),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
 

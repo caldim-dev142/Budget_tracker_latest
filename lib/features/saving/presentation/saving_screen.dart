@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_reveal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -116,12 +117,12 @@ class SavingScreen extends ConsumerWidget {
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-            children: grouped.entries.expand((entry) {
+            children: AppReveal.stagger(grouped.entries.expand((entry) {
               return [
                 _SectionHeader(_bucketLabel(entry.key)),
                 ...entry.value.map((g) => _GoalCard(goal: g)),
               ];
-            }).toList(),
+            }).toList(), stepMs: 50),
           );
         },
       ),
@@ -629,7 +630,9 @@ class _GoalCard extends ConsumerWidget {
 
         return PressableScale(
           borderRadius: BorderRadius.circular(18),
-          child: Card(
+          child: Stack(
+            children: [
+              Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -767,6 +770,10 @@ class _GoalCard extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+              if (progress != null && progress >= 1.0)
+                const Positioned.fill(child: AppConfetti()),
+            ],
           ),
         );
       },

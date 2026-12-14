@@ -211,7 +211,7 @@ class AppInitService {
       final seedCats = buildSeedCategories(householdId);
       final companions = seedCats.map((c) {
         return CategoriesTableCompanion.insert(
-          id: '${householdId}-${c.id}',   // e.g. '{uuid}-inc-01' — matches backend
+          id: '$householdId-${c.id}',   // e.g. '{uuid}-inc-01' — matches backend
           householdId: householdId,
           kind: c.kind.name,
           groupCode: Value(c.groupCode),
