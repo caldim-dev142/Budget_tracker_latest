@@ -23,6 +23,7 @@ import { ReportsModule } from './reports/reports.module';
 import { SyncModule } from './sync/sync.module';
 import { EngineModule } from './engine/engine.module';
 import { CleanupModule } from './common/jobs/cleanup.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { CleanupModule } from './common/jobs/cleanup.module';
     SyncModule,
     EngineModule,
     CleanupModule,
+    AiModule,
   ],
   providers: [
     {

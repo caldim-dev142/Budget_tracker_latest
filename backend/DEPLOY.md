@@ -35,3 +35,11 @@ BudgetIQ automatically runs database migrations **before** application boot in p
 ## 5. Health Check
 - `GET /health` returns `{ "status": "ok", "service": "budget-tracker-backend", "timestamp": "..." }`.
 - Use this endpoint for container/orchestrator liveness and readiness probes.
+
+## 6. Optional: self-hosted AI help (Ollama)
+The assistant is OFF unless `AI_ENABLED=true`. To use a local model instead of an external AI service:
+1. Install Ollama on the same server (or a private-network machine). Keep it bound to `127.0.0.1` (the default) and set `OLLAMA_NO_CLOUD=1` for the Ollama service so its cloud features stay off. Do not open port 11434 in the firewall.
+2. `ollama pull <model>` (and optionally an embedding model). Check RAM with `free -m` and `ollama ps` while it runs.
+3. Set `AI_ENABLED=true`, `AI_PROVIDER=ollama`, `OLLAMA_MODEL=<model>` (see `.env.example`). Deploy the `knowledge/` folder next to `dist/`.
+4. Measure before enabling for users: `npm run build && node scripts/ai-benchmark.js 1` (then 2 and 4 for concurrency). Pick the smallest model whose accuracy and latency you accept.
+5. Rollback: set `AI_ENABLED=false` (or `AI_PROVIDER=anthropic`) and restart. The app's built-in question matcher and help keep working with no AI at all.

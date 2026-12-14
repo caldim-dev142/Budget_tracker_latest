@@ -1,0 +1,13 @@
+Command exited with code 128: fetch --tags
+Standard error: fatal: unable to access 'https://github.com/flutter/flutter.git/': schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.
+
+Analyzing budget_tracker...                                     
+
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:120:17 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:128:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:156:66 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:171:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:176:17 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - test\features\ask_queries_test.dart:195:23 - prefer_const_constructors
+
+6 issues found. (ran in 85.7s)

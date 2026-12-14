@@ -8,6 +8,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../shared/widgets/money_text.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// S14 — Reports & Charts (doc 09 S14, doc 13).
 class ReportsScreen extends ConsumerWidget {
@@ -32,7 +33,7 @@ class ReportsScreen extends ConsumerWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-        children: [
+        children: AppReveal.stagger([
           // Month Summary Overview Banner
           vmAsync.when(
             loading: () => const Padding(
@@ -163,7 +164,7 @@ class ReportsScreen extends ConsumerWidget {
             icon: Icons.calendar_month_rounded,
             reportId: 'yearly',
           ),
-        ],
+        ]),
       ),
     );
   }

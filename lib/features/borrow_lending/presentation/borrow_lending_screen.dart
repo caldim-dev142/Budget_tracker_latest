@@ -11,6 +11,7 @@ import '../../../shared/widgets/pressable_scale.dart';
 import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/borrow_lending_providers.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// Dedicated Borrow & Lending module screen.
 /// Tab 1: Lent Out (Receivables — money you are owed)
@@ -348,7 +349,7 @@ class _HistoryTab extends ConsumerWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-      children: [
+      children: AppReveal.stagger([
         if (receivables.isNotEmpty) ...[
           _SectionHeader(
             label: 'Money Lent (${receivables.length})',
@@ -370,7 +371,7 @@ class _HistoryTab extends ConsumerWidget {
             (b) => _HistoryBillTile(item: b, householdId: householdId),
           ),
         ],
-      ],
+      ]),
     );
   }
 }

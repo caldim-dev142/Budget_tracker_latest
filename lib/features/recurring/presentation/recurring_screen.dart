@@ -8,6 +8,8 @@ import '../../../data/local/database.dart';
 import '../providers/recurring_providers.dart';
 import 'recurring_due_card.dart';
 import 'recurring_rule_editor.dart';
+import '../../../core/theme/app_reveal.dart';
+import '../../../shared/widgets/app_states.dart';
 
 /// Recurring transactions: list, pause / resume, edit, delete, and the
 /// pending reminders that need Confirm / Skip.
@@ -40,7 +42,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
         label: const Text('New'),
       ),
       body: rulesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingList(),
         error: (e, _) => Center(
           child: Text('Could not load recurring rules: $e', style: TextStyle(color: cs.error)),
         ),
@@ -50,7 +52,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
           final paused = rules.where((r) => !r.isActive).toList();
           return ListView(
             padding: const EdgeInsets.only(top: 8, bottom: 96),
-            children: [
+            children: AppReveal.stagger([
               const RecurringDueCard(),
               if (active.isNotEmpty) ...[
                 const _Header('Active'),
@@ -60,7 +62,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                 const _Header('Paused'),
                 for (final r in paused) _RuleTile(rule: r, categoryName: names[r.categoryId]),
               ],
-            ],
+            ]),
           );
         },
       ),

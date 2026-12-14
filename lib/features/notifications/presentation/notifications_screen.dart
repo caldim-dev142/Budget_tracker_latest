@@ -10,6 +10,7 @@ import '../../../shared/widgets/pressable_scale.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../shared/widgets/app_states.dart';
 
 class NotificationAlert {
   final String id;
@@ -257,7 +258,7 @@ class NotificationsScreen extends ConsumerWidget {
         ],
       ),
       body: alertsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingList(),
         error: (err, stack) => Center(
           child: Text('Error loading notifications: $err'),
         ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/money.dart';
 import 'range_report.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// Report for a user-chosen period (e.g. 1 Oct – 15 Oct). Monthly and yearly
 /// reports are unchanged.
@@ -73,7 +74,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
       appBar: AppBar(title: const Text('Custom Date Range')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
+        children: AppReveal.stagger([
           OutlinedButton.icon(
             onPressed: _pick,
             icon: const Icon(Icons.date_range_rounded),
@@ -110,7 +111,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
                   )
                 : _ReportBody(report: r),
           ),
-        ],
+        ]),
       ),
     );
   }

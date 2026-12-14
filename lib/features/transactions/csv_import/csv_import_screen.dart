@@ -17,6 +17,7 @@ import '../providers/transactions_providers.dart';
 import 'csv_import_parser.dart';
 import 'csv_import_service.dart';
 import '../../household/household_role.dart';
+import '../../../core/theme/app_reveal.dart';
 
 const _maxFileBytes = 10 * 1024 * 1024; // 10 MB
 
@@ -311,7 +312,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
+      children: AppReveal.stagger([
         OutlinedButton.icon(
           onPressed: _pickFile,
           icon: const Icon(Icons.upload_file_rounded),
@@ -423,7 +424,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
         ],
-      ],
+      ]),
     );
   }
 

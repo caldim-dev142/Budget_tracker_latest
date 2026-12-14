@@ -78,4 +78,55 @@ export const envValidationSchema = Joi.object({
   // fallback. When empty, that fallback is disabled entirely (fail closed) —
   // never verify a Google ID token without pinning its audience.
   GOOGLE_OAUTH_CLIENT_IDS: Joi.string().optional().allow(''),
+
+  // ─── Optional AI help ("Ask CalBudget") ─────────────────────────────────────
+  // OFF by default. Nothing is sent to an AI provider and no cost is incurred
+  // unless AI_ENABLED=true AND a key and model are set. See src/ai/.
+  AI_ENABLED: Joi.string().valid('true', 'false').default('false'),
+  // 'anthropic' keeps the existing behaviour. 'ollama' uses a self-hosted model
+  // on a private address (no external AI API, no per-use cost).
+  AI_PROVIDER: Joi.string().valid('anthropic', 'ollama').default('anthropic'),
+  ANTHROPIC_API_KEY: Joi.when('AI_ENABLED', {
+    is: 'true',
+    then: Joi.when('AI_PROVIDER', {
+      is: 'ollama',
+      then: Joi.string().optional().allow(''),
+      otherwise: Joi.string().min(10).required(),
+    }),
+    otherwise: Joi.string().optional().allow(''),
+  }),
+  AI_MODEL: Joi.when('AI_ENABLED', {
+    is: 'true',
+    then: Joi.when('AI_PROVIDER', {
+      is: 'ollama',
+      then: Joi.string().optional().allow(''),
+      otherwise: Joi.string().min(1).required(),
+    }),
+    otherwise: Joi.string().optional().allow(''),
+  }),
+  // Self-hosted Ollama (used when AI_PROVIDER=ollama). Must be a loopback or
+  // private-network address; the client refuses anything public.
+  OLLAMA_URL: Joi.string().uri().default('http://127.0.0.1:11434'),
+  OLLAMA_MODEL: Joi.when('AI_PROVIDER', {
+    is: 'ollama',
+    then: Joi.when('AI_ENABLED', {
+      is: 'true',
+      then: Joi.string().min(1).required(),
+      otherwise: Joi.string().optional().allow(''),
+    }),
+    otherwise: Joi.string().optional().allow(''),
+  }),
+  OLLAMA_TIMEOUT_MS: Joi.number().integer().min(1000).max(120000).default(30000),
+  OLLAMA_MAX_CONCURRENT: Joi.number().integer().min(1).max(8).default(1),
+  OLLAMA_MAX_QUEUE: Joi.number().integer().min(0).max(100).default(8),
+  OLLAMA_KEEP_ALIVE: Joi.string().optional().allow(''),
+  // Optional local embedding model for knowledge search (keyword search always works).
+  OLLAMA_EMBED_MODEL: Joi.string().optional().allow(''),
+  KNOWLEDGE_DIR: Joi.string().optional().allow(''),
+  // Per user, per day (India date). In memory: resets when the server restarts.
+  AI_DAILY_LIMIT: Joi.number().integer().min(0).max(1000).default(30),
+  AI_REPHRASE_DAILY_LIMIT: Joi.number().integer().min(0).max(1000).default(30),
+  AI_ANSWER_DAILY_LIMIT: Joi.number().integer().min(0).max(1000).default(20),
+  // All users together, per day: a cost safety net.
+  AI_GLOBAL_DAILY_LIMIT: Joi.number().integer().min(0).max(1000000).default(3000),
 });
