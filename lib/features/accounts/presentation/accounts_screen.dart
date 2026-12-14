@@ -15,6 +15,7 @@ import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../household/household_role.dart';
+import 'reconcile_sheet.dart';
 
 const _uuid = Uuid();
 
@@ -307,11 +308,29 @@ class AccountsScreen extends ConsumerWidget {
                                     onSelected: (v) {
                                       if (v == 'edit') {
                                         _showEditAccountDialog(context, ref, account);
+                                      } else if (v == 'reconcile') {
+                                        showReconcileSheet(
+                                          context,
+                                          accountName: account.name,
+                                          appBalancePaise: account.currentBalancePaise,
+                                          onEditBalance: () =>
+                                              _showEditAccountDialog(context, ref, account),
+                                        );
                                       } else if (v == 'delete') {
                                         _deactivateAccount(context, ref, account);
                                       }
                                     },
                                     itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'reconcile',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.fact_check_outlined, size: 18),
+                                            SizedBox(width: 8),
+                                            Text('Check against bank'),
+                                          ],
+                                        ),
+                                      ),
                                       PopupMenuItem(
                                         value: 'edit',
                                         child: Row(

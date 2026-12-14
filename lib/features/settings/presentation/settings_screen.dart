@@ -17,6 +17,7 @@ import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/security/app_lock_service.dart';
 import '../../../core/constants/legal_constants.dart';
+import '../../../core/theme/app_reveal.dart';
 final householdNameProvider = StateProvider<String>((ref) => 'Smith Family');
 
 /// S18 — Settings / Profile / Household (doc 09 S18).
@@ -35,7 +36,7 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        children: [
+        children: AppReveal.stagger([
           // Profile card
           if (authState != null)
             Card(
@@ -344,7 +345,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 80),
-        ],
+        ]),
       ),
     );
   }

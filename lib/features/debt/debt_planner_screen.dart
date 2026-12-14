@@ -13,6 +13,8 @@ import 'debt_inputs.dart';
 import 'debt_planner.dart';
 import 'loans_repo.dart';
 import '../household/household_role.dart';
+import '../../core/theme/app_reveal.dart';
+import '../../shared/widgets/app_states.dart';
 
 final _monthYear = DateFormat('MMM yyyy');
 String _rs(int paise) => MoneyFormatter.formatCompact(Money(paise));
@@ -68,7 +70,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
         label: const Text('Add loan'),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingList(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -83,7 +85,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
-            children: [
+            children: AppReveal.stagger([
               Text(
                 'See when you can be debt-free and how much interest you will pay. '
                 'This is a plan only — it does not add transactions or change any balance.',
@@ -135,7 +137,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
                 const _Hint('Add a loan, or the interest rate and minimum payment of a card, to see a payoff plan.')
               else
                 _planCard(context, debts, minimums),
-            ],
+            ]),
           );
         },
       ),

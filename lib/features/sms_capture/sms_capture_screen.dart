@@ -13,6 +13,7 @@ import '../categorize/category_rules.dart';
 import '../transactions/presentation/add_entry_screen.dart' show EntryPrefill;
 import '../transactions/providers/transactions_providers.dart';
 import 'sms_parser.dart';
+import '../../core/theme/app_reveal.dart';
 
 /// More → Add from bank SMS (Tier 2 #13). Paste (or share) one or more bank /
 /// UPI messages; each becomes a draft the user reviews in the normal Add
@@ -103,7 +104,7 @@ class _SmsCaptureScreenState extends ConsumerState<SmsCaptureScreen> {
       appBar: AppBar(title: const Text('Add from bank SMS')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
+        children: AppReveal.stagger([
           Text(
             'Copy a bank or UPI SMS and paste it here — or use Share → CalBudget in your Messages app. '
             'You review every transaction before it is saved. The SMS text is not stored.',
@@ -156,7 +157,7 @@ class _SmsCaptureScreenState extends ConsumerState<SmsCaptureScreen> {
               categoryNames: names,
               onReview: (ruleCat) => _review(i, _parsed[i], ruleCat),
             ),
-        ],
+        ]),
       ),
     );
   }

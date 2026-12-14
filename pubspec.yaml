@@ -71,7 +71,15 @@ dependencies:
   # Crash / observability
   firebase_crashlytics: ^4.1.0
   share_plus: ^12.0.2
+
+  # Tier 3: PDF monthly report
+  pdf: ^3.11.1
  
+dependency_overrides:
+  # image 4.11.0 (pulled in by pdf) does not compile with archive 4.0.x
+  # (https://github.com/brendan-duncan/image/issues/820).
+  image: 4.10.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -97,6 +105,7 @@ flutter:
   generate: true
   assets:
     - assets/icon/
+    - assets/fonts/
   fonts:
     - family: PlusJakartaSans
       fonts:

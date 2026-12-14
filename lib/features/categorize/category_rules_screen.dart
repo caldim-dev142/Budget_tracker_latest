@@ -7,6 +7,7 @@ import '../../domain/entities/entry.dart';
 import '../transactions/providers/transactions_providers.dart';
 import 'category_rules.dart';
 import '../household/household_role.dart';
+import '../../shared/widgets/app_states.dart';
 
 /// More → Auto-categorise. Lists the household's rules and lets the user add,
 /// edit and delete them (with Undo).
@@ -30,7 +31,7 @@ class CategoryRulesScreen extends ConsumerWidget {
         label: const Text('New rule'),
       ),
       body: rulesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingList(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

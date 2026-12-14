@@ -25,6 +25,7 @@ import '../../categorize/category_rules.dart';
 import '../../categorize/category_rules_screen.dart';
 import '../../household/household_role.dart';
 import '../providers/transactions_providers.dart';
+import '../duplicate_check.dart';
 
 /// S5/S6 — Add / Edit Expense, Income, Adjustment (doc 09 S5, S6).
 /// Hot path: Amount keypad hero → CategoryPicker → DatePicker → Note → Save.
@@ -269,6 +270,42 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
       return;
     }
 
+    // A new entry that looks like one already entered today: ask first. The
+    // user can still add it (two coffees of the same price are real).
+    if (widget.entryId == null) {
+      if (_saving) return;
+      setState(() => _saving = true); // blocks a second tap while we ask
+      final dup = await _findDuplicate();
+      if (!mounted) return;
+      if (dup != null) {
+        final addAnyway = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Possible duplicate'),
+            content: Text(
+              'You already added ${MoneyFormatter.formatCompact(Money(dup.amountPaise))} '
+              'in this category on ${dup.date.day}/${dup.date.month}/${dup.date.year}. '
+              'Add this one as well?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Add anyway'),
+              ),
+            ],
+          ),
+        );
+        if (addAnyway != true || !mounted) {
+          if (mounted) setState(() => _saving = false);
+          return;
+        }
+      }
+    }
+
     setState(() => _saving = true);
 
     final draft = EntryDraft(
@@ -320,6 +357,35 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         final err = ref.read(addEntryControllerProvider).error;
         AppFeedback.showError(context, 'Failed to save entry', error: err);
       }
+    }
+  }
+
+  /// An entry already saved on the same day with the same category and amount,
+  /// or null. Any problem reading the database means "no warning".
+  Future<ExistingEntry?> _findDuplicate() async {
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final rows = await db.entryDao.getMonth(
+        YearMonth.fromDate(_entryDate).toString(),
+        householdId: ref.read(recurringHouseholdIdProvider),
+      );
+      return findLikelyDuplicate(
+        categoryId: _selectedCategoryId!,
+        amountPaise: _parsedAmount!.paise,
+        date: _entryDate,
+        existing: [
+          for (final r in rows)
+            ExistingEntry(
+              id: r.id,
+              categoryId: r.categoryId,
+              amountPaise: r.amountPaise,
+              date: r.entryDate,
+              parentId: r.parentId,
+            ),
+        ],
+      );
+    } catch (_) {
+      return null;
     }
   }
 
