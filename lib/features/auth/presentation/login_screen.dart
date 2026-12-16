@@ -7,6 +7,7 @@ import '../providers/auth_providers.dart';
 import '../../../shared/widgets/pressable_scale.dart';
 import '../../../core/constants/legal_constants.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// S2 — Login / Register Screen (doc 09 S2).
 class LoginScreen extends ConsumerStatefulWidget {
@@ -275,7 +276,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
         ],
       ),
-      body: SafeArea(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: AppBlobs()),
+          SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -285,10 +289,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: AppReveal.stagger([
                     // Logo
                     Center(
-                      child: Container(
+                      child: AppFloat(child: Container(
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
@@ -300,7 +304,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           size: 40,
                           color: cs.primary,
                         ),
-                      ),
+                      )),
                     ),
                     const SizedBox(height: 24),
 
@@ -564,12 +568,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ],
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../../../shared/widgets/pressable_scale.dart';
 import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/borrow_lending_providers.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// Dedicated Borrow & Lending module screen.
 /// Tab 1: Lent Out (Receivables — money you are owed)
@@ -129,8 +130,8 @@ class _SummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return summaryAsync.when(
-      loading: () => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      loading: () => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: SkeletonLoader(width: double.infinity, height: 90, borderRadius: 20),
       ),
       error: (_, __) => const SizedBox.shrink(),
@@ -222,7 +223,7 @@ class _SummaryMetric extends StatelessWidget {
                 color: color, fontWeight: FontWeight.w800, fontSize: 15)),
         if (count != null)
           Text('$count $countLabel',
-              style: TextStyle(
+              style: const TextStyle(
                   color: Colors.white38, fontSize: 10)),
       ],
     );
@@ -254,11 +255,11 @@ class _LentOutTab extends ConsumerWidget {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return _EmptyState(
+          return const _EmptyState(
             icon: Icons.call_made_rounded,
             title: 'No Money Lent',
             subtitle: 'Money you lend to others will appear here.',
-            color: const Color(0xFF00897B),
+            color: Color(0xFF00897B),
           );
         }
         return ListView.builder(
@@ -299,11 +300,11 @@ class _BorrowedTab extends ConsumerWidget {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return _EmptyState(
+          return const _EmptyState(
             icon: Icons.call_received_rounded,
             title: 'No Borrowed Money',
             subtitle: 'Money you owe to others will appear here.',
-            color: const Color(0xFFEF4444),
+            color: Color(0xFFEF4444),
           );
         }
         return ListView.builder(
@@ -338,17 +339,17 @@ class _HistoryTab extends ConsumerWidget {
     }
 
     if (receivables.isEmpty && bills.isEmpty) {
-      return _EmptyState(
+      return const _EmptyState(
         icon: Icons.history_rounded,
         title: 'No History Yet',
         subtitle: 'Borrow and lending records will appear here.',
-        color: const Color(0xFF78909C),
+        color: Color(0xFF78909C),
       );
     }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-      children: [
+      children: AppReveal.stagger([
         if (receivables.isNotEmpty) ...[
           _SectionHeader(
             label: 'Money Lent (${receivables.length})',
@@ -370,7 +371,7 @@ class _HistoryTab extends ConsumerWidget {
             (b) => _HistoryBillTile(item: b, householdId: householdId),
           ),
         ],
-      ],
+      ]),
     );
   }
 }
@@ -898,14 +899,14 @@ class _ListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
+    return const Padding(
+      padding: EdgeInsets.all(16),
       child: Column(
         children: [
           SkeletonLoader(width: double.infinity, height: 80, borderRadius: 18),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SkeletonLoader(width: double.infinity, height: 80, borderRadius: 18),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SkeletonLoader(width: double.infinity, height: 80, borderRadius: 18),
         ],
       ),

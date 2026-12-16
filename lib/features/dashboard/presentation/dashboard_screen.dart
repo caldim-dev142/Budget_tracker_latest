@@ -16,6 +16,12 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/dashboard_providers.dart';
 import '../../recurring/presentation/recurring_due_card.dart';
+import '../../../core/theme/app_reveal.dart';
+import '../../../core/utils/month.dart';
+import '../../insights/insights_data.dart';
+import '../../insights/insights_engine.dart';
+import '../../insights/insights_models.dart';
+import '../../insights/number_guard.dart';
 
 /// Annual Targets overview — displayed on dashboard as a quick summary.
 final _dashAnnualTargetsProvider = StreamProvider.autoDispose
@@ -95,12 +101,14 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               data: (vm) => SliverList(
-                delegate: SliverChildListDelegate([
+                delegate: SliverChildListDelegate(AppReveal.stagger([
                   _HeroRemaining(waterfall: vm.waterfall),
                   if (vm.snapshot?.isClosed == true && vm.snapshot!.reconciliationDifference.paise != 0) ...[
                     const SizedBox(height: 16),
                     _ReconciliationInsightBanner(difference: vm.snapshot!.reconciliationDifference),
                   ],
+                  const SizedBox(height: 16),
+                  _InsightsPreviewCard(waterfall: vm.waterfall, ym: ym),
                   const SizedBox(height: 16),
                   const RecurringDueCard(showManageLink: true),
                   _WaterfallCard(result: vm.waterfall),
@@ -117,7 +125,7 @@ class DashboardScreen extends ConsumerWidget {
                   if (vm.layerBudgets.isNotEmpty)
                     _LayerBudgetsSection(budgets: vm.layerBudgets),
                   const SizedBox(height: 84), // FAB clearance
-                ]),
+                ])),
               ),
             ),
           ],
@@ -141,11 +149,15 @@ class _HeroRemaining extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF044D3A), // Dark forest green from Dashboard.png
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
+            ),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF044D3A).withValues(alpha: 0.25),
+                color: const Color(0xFF2F6FED).withValues(alpha: 0.28),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
@@ -163,13 +175,13 @@ class _HeroRemaining extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(
-                          color: Color(0xFF00796B),
+                          color: Color(0x33FFFFFF),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.account_balance_wallet_outlined,
                           size: 18,
-                          color: Color(0xFF80E2D0),
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -194,8 +206,9 @@ class _HeroRemaining extends StatelessWidget {
               const SizedBox(height: 16),
               MoneyText(
                 waterfall.remaining,
+                countUp: true,
                 style: TextStyle(
-                  color: waterfall.remaining.isNegative ? const Color(0xFFFF8A80) : Colors.white,
+                  color: waterfall.remaining.isNegative ? const Color(0xFFFFC9C0) : Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 36,
                   letterSpacing: -0.5,
@@ -210,13 +223,13 @@ class _HeroRemaining extends StatelessWidget {
                   _HeroSubMetric(
                     label: 'Income',
                     amount: waterfall.income,
-                    color: const Color(0xFF00E676),
+                    color: const Color(0xFFA8F5CB),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
                   _HeroSubMetric(
                     label: 'Spending',
                     amount: waterfall.spending,
-                    color: const Color(0xFFFF6B6B),
+                    color: const Color(0xFFFFC9C0),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
                   _HeroSubMetric(
@@ -261,6 +274,7 @@ class _HeroSubMetric extends StatelessWidget {
         const SizedBox(height: 2),
         MoneyText(
           amount,
+          countUp: true,
           style: TextStyle(
             color: color,
             fontWeight: FontWeight.w700,
@@ -804,13 +818,13 @@ class _AccountsPanel extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2F1),
+                        color: const Color(0xFFE3EEFF),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.account_balance_outlined,
                         size: 20,
-                        color: Color(0xFF00796B),
+                        color: Color(0xFF1F5BD6),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -831,7 +845,7 @@ class _AccountsPanel extends StatelessWidget {
                     child: Text(
                       'View All',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: const Color(0xFF00897B),
+                            color: const Color(0xFF2F6FED),
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
@@ -959,10 +973,10 @@ class _DashboardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
+    return const Padding(
+      padding: EdgeInsets.all(16),
       child: Column(
-        children: const [
+        children: [
           SkeletonLoader(height: 100, width: double.infinity, borderRadius: 20),
           SizedBox(height: 16),
           SkeletonLoader(height: 220, width: double.infinity, borderRadius: 20),
@@ -1280,6 +1294,140 @@ class _AnnualTargetStat extends StatelessWidget {
               style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- Smart insights preview on Home ------------------------------------------
+
+/// A short preview of the plain-words insights, right under the Remaining
+/// card. It only reads figures already on this screen (and the cash-flow
+/// outlook, if it has loaded) and opens the full insights screen when tapped.
+class _InsightsPreviewCard extends ConsumerWidget {
+  const _InsightsPreviewCard({required this.waterfall, required this.ym});
+
+  final WaterfallResult waterfall;
+  final YearMonth ym;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final w = waterfall;
+    final figures = MonthFigures(
+      label: ym.toDisplayString(),
+      openingPaise: w.opening.paise,
+      incomePaise: w.income.paise,
+      adjustmentsPaise: w.adjustments.paise,
+      spendingPaise: w.spending.paise,
+      protectionPaise: w.protection.paise,
+      savingPaise: w.saving.paise,
+      reservesPaise: w.reserves.paise,
+      remainingPaise: w.remaining.paise,
+    );
+
+    bool verified(InsightLine l) => NumberGuard.isSafe(
+          l.text,
+          allowedPaise: l.paise.toSet(),
+          allowedPercents: l.percents.toSet(),
+          allowedRatesBps: l.ratesBps.toSet(),
+        );
+
+    final lines = <InsightLine>[];
+    final headline = InsightsEngine.explainRemaining(figures).lines;
+    if (headline.isNotEmpty && verified(headline.first)) {
+      lines.add(headline.first);
+    }
+    final cash = ref.watch(cashFlowInsightProvider).valueOrNull;
+    if (cash != null &&
+        cash.lines.isNotEmpty &&
+        cash.lines.first.tone == InsightTone.watch &&
+        verified(cash.lines.first)) {
+      lines.add(cash.lines.first);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/more/explain-month'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 20, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Smart insights',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      'See why',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: cs.primary),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: cs.primary),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (final l in lines)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6, right: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            l.tone == InsightTone.watch
+                                ? Icons.error_outline_rounded
+                                : l.tone == InsightTone.good
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.info_outline_rounded,
+                            size: 16,
+                            color: l.tone == InsightTone.watch
+                                ? const Color(0xFFF2A93B)
+                                : l.tone == InsightTone.good
+                                    ? const Color(0xFF1E8E5A)
+                                    : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l.text,
+                            style: const TextStyle(fontSize: 13, height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/more/ask'),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                    label: const Text('Ask CalBudget'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

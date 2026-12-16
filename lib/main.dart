@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -46,6 +45,13 @@ void setupErrorHooks({
 /// seed data, then launch app.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Privacy (audit 2026-12-07): debugPrint also writes to the Android system
+  // log in release builds, which other tools on the phone can read. Silence it
+  // in release; crashes still reach Crashlytics through the hooks below.
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
 
   // Firebase must be ready before Crashlytics is touched.
   await Firebase.initializeApp();

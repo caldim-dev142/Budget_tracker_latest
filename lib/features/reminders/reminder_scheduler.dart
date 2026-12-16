@@ -97,6 +97,9 @@ class ReminderScheduler {
       channelDescription: 'Bills, recurring payments, card dues, money to receive and month close',
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
+      // Privacy (audit 2026-12-07): reminders contain amounts and names.
+      // On a locked phone show only "CalBudget · Reminder", not the details.
+      visibility: NotificationVisibility.private,
     ),
   );
 

@@ -9,6 +9,7 @@ import '../../../core/utils/month.dart';
 import '../../auth/providers/auth_providers.dart';
 import 'budget_copy_service.dart';
 import '../../household/household_role.dart';
+import '../../../core/theme/app_reveal.dart';
 
 /// Opens "Copy budget" for [target]. Returns true when budgets were written.
 Future<bool> openBudgetCopy(BuildContext context, YearMonth target) async {
@@ -218,7 +219,7 @@ class _BudgetCopyScreenState extends ConsumerState<BudgetCopyScreen> {
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  children: [
+                  children: AppReveal.stagger([
                     DropdownButtonFormField<YearMonth>(
                       initialValue: _source,
                       decoration: const InputDecoration(labelText: 'Copy from'),
@@ -256,7 +257,7 @@ class _BudgetCopyScreenState extends ConsumerState<BudgetCopyScreen> {
                             style: TextStyle(color: cs.onSurfaceVariant)),
                       ),
                     for (final l in _lines) _lineTile(context, l),
-                  ],
+                  ]),
                 ),
     );
   }

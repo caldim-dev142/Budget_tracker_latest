@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/utils/money.dart';
 import 'balance_sheet.dart';
+import '../../core/theme/app_reveal.dart';
+import '../../shared/widgets/app_states.dart';
 
 /// Read-only Net Worth: Assets (accounts + money to receive) minus
 /// Liabilities (credit-card outstanding + bills to pay).
@@ -18,7 +20,7 @@ class NetWorthScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Net Worth')),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingList(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -29,7 +31,7 @@ class NetWorthScreen extends ConsumerWidget {
           final net = sheet.netWorthPaise;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            children: [
+            children: AppReveal.stagger([
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -83,7 +85,7 @@ class NetWorthScreen extends ConsumerWidget {
                 'are not included. Saving goals and investments are not counted here.',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
-            ],
+            ]),
           );
         },
       ),

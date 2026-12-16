@@ -6,6 +6,7 @@ import '../../data/local/database.dart';
 import '../auth/providers/auth_providers.dart';
 import 'reminder_planner.dart';
 import 'reminder_scheduler.dart';
+import '../../core/theme/app_reveal.dart';
 
 final _reminderCardsProvider = StreamProvider.autoDispose<List<CreditCardsTableData>>((ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -152,7 +153,7 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
       appBar: AppBar(title: const Text('Reminders')),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
+        children: AppReveal.stagger([
           SwitchListTile(
             secondary: Icon(Icons.notifications_active_rounded, color: cs.primary),
             title: const Text('Phone reminders', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -205,7 +206,7 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),
-        ],
+        ]),
       ),
     );
   }

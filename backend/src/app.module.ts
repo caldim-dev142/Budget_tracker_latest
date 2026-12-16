@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { UserAwareThrottlerGuard } from './common/user-throttler.guard';
 import { ScheduleModule } from '@nestjs/schedule';
 import { envValidationSchema } from './config/env.validation';
 
@@ -22,6 +23,7 @@ import { ReportsModule } from './reports/reports.module';
 import { SyncModule } from './sync/sync.module';
 import { EngineModule } from './engine/engine.module';
 import { CleanupModule } from './common/jobs/cleanup.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -55,11 +57,13 @@ import { CleanupModule } from './common/jobs/cleanup.module';
     SyncModule,
     EngineModule,
     CleanupModule,
+    AiModule,
   ],
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      // Per-user buckets for signed-in requests (CGNAT / reverse proxy safe).
+      useClass: UserAwareThrottlerGuard,
     },
   ],
 })

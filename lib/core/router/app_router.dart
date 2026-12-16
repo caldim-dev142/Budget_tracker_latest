@@ -24,6 +24,7 @@ import '../../features/auth/providers/auth_providers.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/recurring/presentation/recurring_lifecycle.dart';
 import '../../features/recurring/presentation/recurring_screen.dart';
+import '../../features/recurring/presentation/subscriptions_screen.dart';
 import '../../features/categorize/category_rules_screen.dart';
 import '../../features/debt/debt_planner_screen.dart';
 import '../../features/sms_capture/share_intake.dart';
@@ -32,6 +33,11 @@ import '../../features/transactions/csv_import/csv_import_screen.dart';
 import '../../features/reminders/reminder_settings_screen.dart';
 import '../../features/networth/net_worth_screen.dart';
 import '../../features/reports/range/range_report_screen.dart';
+import '../../features/reports/monthly_pdf_report_screen.dart';
+import '../../features/cashflow/financial_calendar_screen.dart';
+import '../../features/cashflow/cash_flow_forecast_screen.dart';
+import '../../features/ask/ask_screen.dart';
+import '../../features/insights/insights_screen.dart';
 import '../widgets/nav_shell.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
@@ -181,6 +187,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const RecurringScreen(),
           ),
           GoRoute(
+            path: '/more/subscriptions',
+            builder: (_, __) => const SubscriptionsScreen(),
+          ),
+          GoRoute(
             path: '/more/import-csv',
             builder: (_, __) => const CsvImportScreen(),
           ),
@@ -199,6 +209,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/more/debt-planner',
             builder: (_, __) => const DebtPlannerScreen(),
+          ),
+          GoRoute(
+            path: '/more/financial-calendar',
+            builder: (_, __) => const FinancialCalendarScreen(),
+          ),
+          GoRoute(
+            path: '/more/cash-flow-forecast',
+            builder: (_, __) => const CashFlowForecastScreen(),
+          ),
+          GoRoute(
+            path: '/more/ask',
+            builder: (_, __) => const AskScreen(),
+          ),
+          GoRoute(
+            path: '/more/explain-month',
+            builder: (_, __) => const InsightsScreen(),
+          ),
+          GoRoute(
+            path: '/more/pdf-report',
+            builder: (_, __) => const MonthlyPdfReportScreen(),
           ),
           GoRoute(
             path: '/more/sms-capture',

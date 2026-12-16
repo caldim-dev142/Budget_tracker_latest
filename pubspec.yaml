@@ -1,7 +1,7 @@
-name: budget_tracker
+﻿name: budget_tracker
 description: A personal/family budget tracker — Flutter app with NestJS backend.
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.9+11
  
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -71,7 +71,15 @@ dependencies:
   # Crash / observability
   firebase_crashlytics: ^4.1.0
   share_plus: ^12.0.2
+
+  # Tier 3: PDF monthly report
+  pdf: ^3.11.1
  
+dependency_overrides:
+  # image 4.11.0 (pulled in by pdf) does not compile with archive 4.0.x
+  # (https://github.com/brendan-duncan/image/issues/820).
+  image: 4.10.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -97,3 +105,17 @@ flutter:
   generate: true
   assets:
     - assets/icon/
+    - assets/fonts/
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800

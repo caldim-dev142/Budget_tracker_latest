@@ -13,6 +13,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../household/household_role.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_feedback.dart';
+import '../../../core/theme/app_reveal.dart';
 
 
 class MoreScreen extends ConsumerStatefulWidget {
@@ -74,6 +75,13 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         path: '/more/recurring',
       ),
       _MoreItem(
+        title: 'Subscriptions',
+        subtitle: 'What repeats each month and renews soon',
+        icon: Icons.subscriptions_outlined,
+        color: Colors.deepPurple.shade400,
+        path: '/more/subscriptions',
+      ),
+      _MoreItem(
         title: 'Import CSV',
         subtitle: 'Bank statement to transactions',
         icon: Icons.upload_file_rounded,
@@ -100,6 +108,41 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         icon: Icons.trending_down_rounded,
         color: Colors.red.shade400,
         path: '/more/debt-planner',
+      ),
+      _MoreItem(
+        title: 'Financial calendar',
+        subtitle: 'Card bills, bills and EMIs on a calendar',
+        icon: Icons.calendar_month_rounded,
+        color: Colors.indigo.shade400,
+        path: '/more/financial-calendar',
+      ),
+      _MoreItem(
+        title: 'Cash-flow forecast',
+        subtitle: 'See low-balance days before they happen',
+        icon: Icons.show_chart_rounded,
+        color: Colors.teal.shade600,
+        path: '/more/cash-flow-forecast',
+      ),
+      _MoreItem(
+        title: 'Ask CalBudget',
+        subtitle: 'Ask questions about your own numbers',
+        icon: Icons.auto_awesome_rounded,
+        color: Colors.indigo.shade400,
+        path: '/more/ask',
+      ),
+      _MoreItem(
+        title: 'Explain this month',
+        subtitle: 'Plain-words insights from your own numbers',
+        icon: Icons.insights_rounded,
+        color: Colors.blue.shade500,
+        path: '/more/explain-month',
+      ),
+      _MoreItem(
+        title: 'Monthly PDF report',
+        subtitle: 'Create and share a report for any month',
+        icon: Icons.picture_as_pdf_rounded,
+        color: Colors.red.shade400,
+        path: '/more/pdf-report',
       ),
       _MoreItem(
         title: 'Borrow & Lending',
@@ -142,7 +185,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       appBar: AppBar(title: const Text('More Hub')),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        children: [
+        children: AppReveal.stagger([
           // Month Close Rollover Section
           PressableScale(
             borderRadius: BorderRadius.circular(18),
@@ -264,7 +307,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             },
           ),
           const SizedBox(height: 80),
-        ],
+        ], stepMs: 45),
       ),
     );
   }

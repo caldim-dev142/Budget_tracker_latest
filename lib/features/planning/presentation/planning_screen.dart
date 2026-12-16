@@ -1448,7 +1448,7 @@ class _AnnualPlanTab extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 decoration: const InputDecoration(labelText: 'Target Type'),
                 items: const [
                   DropdownMenuItem(value: 'income', child: Text('Income Target')),
@@ -1539,7 +1539,7 @@ class _AnnualPlanTab extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 decoration: const InputDecoration(labelText: 'Target Type'),
                 items: const [
                   DropdownMenuItem(value: 'income', child: Text('Income Target')),
