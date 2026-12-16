@@ -130,7 +130,7 @@ const List<HelpTopic> kHelpTopics = [
     keywords: ['subscription*', 'renew*', 'netflix', 'spotify', 'ott', 'monthly cost*'],
     title: 'Subscriptions',
     answer: 'Subscriptions (More tab) lists what repeats every month, what it '
-        'costs over a year and what renews in the next 7 days. It reads your '
+        'costs over a year and what renews in the week ahead. It reads your '
         'Recurring items.',
     path: '/more/subscriptions',
   ),

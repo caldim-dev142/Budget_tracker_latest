@@ -47,7 +47,7 @@ class AskQueries {
       final names = list.map((e) => e.category).toSet();
       final name = findCategory(category, names);
       list = name == null
-          ? const []
+          ? <QueryEntry>[]
           : list.where((e) => e.category == name).toList();
     }
     if (account != null) {
