@@ -14,6 +14,19 @@ final entryRepositoryProvider = Provider<EntryRepository>((ref) {
   return EntryRepositoryImpl(db);
 });
 
+/// Deletes an entry and everything that depends on it: split parts, the
+/// sync queue record, borrow/lend mirrors, and the account balances.
+/// Every delete button in the app goes through here so none of them can leave
+/// a balance showing money that is no longer there.
+Future<void> deleteEntryWithEffects(WidgetRef ref, String entryId) async {
+  final db = ref.read(appDatabaseProvider);
+  // Soft-deletes the entry and its split parts.
+  await db.entryDao.softDelete(entryId);
+  // Queues the delete for sync, cleans loan mirrors, recalculates balances.
+  await ref.read(entryRepositoryProvider).softDeleteLocal(entryId);
+  ref.read(syncServiceProvider).triggerSync();
+}
+
 final monthStatusRepositoryProvider = Provider<MonthStatusRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return MonthStatusRepositoryImpl(db);

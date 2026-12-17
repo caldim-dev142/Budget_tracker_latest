@@ -946,10 +946,12 @@ class _GoalCard extends ConsumerWidget {
                             children: [
                               MoneyText(Money(c.amountPaise), style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.w700)),
                               IconButton(
+                                tooltip: 'Edit contribution',
                                 icon: const Icon(Icons.edit_outlined, size: 18),
                                 onPressed: () => _showEditContributionDialog(context, ref, c),
                               ),
                               IconButton(
+                                tooltip: 'Delete contribution',
                                 icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
                                 onPressed: () async {
                                   final confirm = await AppFeedback.showConfirmDialog(

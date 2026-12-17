@@ -8,6 +8,7 @@ import '../../../data/local/database.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/input_formatters.dart';
+import '../../../domain/engine/budget.dart';
 import '../../../domain/engine/waterfall.dart';
 import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/month_switcher.dart';
@@ -917,12 +918,14 @@ class _AccountRow extends StatelessWidget {
 // ─── Layer Budgets ────────────────────────────────────────────────────────────
 
 class _LayerBudgetsSection extends StatelessWidget {
-  final List<dynamic> budgets;
+  final List<LayerBudget> budgets;
   const _LayerBudgetsSection({required this.budgets});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Layers the user has actually set a budget for.
+    final planned = budgets.where((b) => b.budget.paise > 0).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -952,15 +955,78 @@ class _LayerBudgetsSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
-                'Set up layer budgets in the Budget tab for real-time tracking.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-              ),
+              if (planned.isEmpty)
+                Text(
+                  'Set up layer budgets in the Budget tab for real-time tracking.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                )
+              else
+                for (final layer in planned) _LayerBudgetRow(layer: layer),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LayerBudgetRow extends StatelessWidget {
+  final LayerBudget layer;
+  const _LayerBudgetRow({required this.layer});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final over = layer.isOverBudget;
+    final color = over ? cs.error : cs.primary;
+    final pct = layer.pctUsed;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(layer.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              Text('${(pct * 100).round()}%',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      )),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: pct.clamp(0.0, 1.0),
+              minHeight: 8,
+              color: color,
+              backgroundColor: cs.surfaceContainerHighest,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            over
+                ? '${MoneyFormatter.formatCompact(layer.actual)} spent, '
+                    '${MoneyFormatter.formatCompact(layer.difference)} over '
+                    '${MoneyFormatter.formatCompact(layer.budget)} budget'
+                : '${MoneyFormatter.formatCompact(layer.actual)} of '
+                    '${MoneyFormatter.formatCompact(layer.budget)}',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }

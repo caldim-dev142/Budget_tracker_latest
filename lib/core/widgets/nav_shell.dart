@@ -20,7 +20,16 @@ class NavShell extends StatelessWidget {
     _TabItem(label: 'More', icon: Icons.more_horiz_outlined, activeIcon: Icons.more_horiz_rounded, path: '/more'),
   ];
 
+  /// Screens opened from the More tab that do not live under /more.
+  static const _moreExtras = ['/settings', '/notifications'];
+
   int _indexForLocation(String location) {
+    // Settings and Notifications are reached through More, so More stays
+    // highlighted. They used to fall through to -1, which was clamped to 0 and
+    // lit up the Dashboard tab.
+    for (final p in _moreExtras) {
+      if (location.startsWith(p)) return _tabs.length - 1;
+    }
     for (int i = 0; i < _tabs.length; i++) {
       if (location.startsWith(_tabs[i].path)) return i;
     }

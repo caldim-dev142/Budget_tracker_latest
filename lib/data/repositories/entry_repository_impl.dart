@@ -128,9 +128,12 @@ class EntryRepositoryImpl implements EntryRepository {
       }
     }
 
-    // 3. Adjustment entries → Borrow / Lend bidirectional sync
-    //    isDeduction=true  → money going OUT (lent out)  → receivablesTable
-    //    isDeduction=false → money coming IN (borrowed)  → plannedBillsTable
+    // 3. Borrow / Lend entries only.
+    //    lend-system category   -> money going OUT -> receivablesTable
+    //    borrow-system category -> money coming IN  -> plannedBillsTable
+    //    Every other adjustment (regular adjustments, "Money Returned Back",
+    //    entries with a missing category) is NOT a loan and must never be
+    //    mirrored. They used to be mirrored as bogus "planned bills".
     final adjustmentEntries = await (_db.select(_db.entriesTable)
           ..where((e) => e.kind.equals('adjustment')))
         .get();
@@ -140,12 +143,17 @@ class EntryRepositoryImpl implements EntryRepository {
       final category = await (_db.select(_db.categoriesTable)
             ..where((c) => c.id.equals(entry.categoryId)))
           .getSingleOrNull();
-      final isDeduction = category?.isDeduction ?? false;
+      // 'Lending/Return(-)' is the older, pre-system-category lending category.
+      final isLend = entry.categoryId.contains('lend-system-cat') ||
+          category?.name == 'Lending/Return(-)';
+      final isBorrow = entry.categoryId.contains('borrow-system-cat');
       final catName = category?.name ?? 'Adjustment';
       final personOrName = entry.note?.isNotEmpty == true ? entry.note! : catName;
 
-      if (isSoftDeleted) {
-        // Clean up any linked receivable/planned bill on soft delete (and propagate the hard deletes)
+      if (isSoftDeleted || (!isLend && !isBorrow)) {
+        // Deleted entry, or not a loan at all: remove any linked receivable /
+        // planned bill (this also repairs rows mirrored by older versions) and
+        // propagate the hard deletes.
         final linkedRecs = await (_db.select(_db.receivablesTable)..where((r) => r.entryId.equals(entry.id))).get();
         for (final r in linkedRecs) {
           await _db.syncQueueDao.enqueueDeletion(entity: 'receivable', entityId: r.id);
@@ -160,7 +168,7 @@ class EntryRepositoryImpl implements EntryRepository {
         await (_db.delete(_db.plannedBillsTable)
               ..where((b) => b.entryId.equals(entry.id)))
             .go();
-      } else if (isDeduction) {
+      } else if (isLend) {
         // Money lent out → receivablesTable
         final existing = await (_db.select(_db.receivablesTable)
               ..where((r) => r.entryId.equals(entry.id)))

@@ -292,6 +292,8 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
                 children: [
                   Expanded(
                     flex: 3,
+                    child: Semantics(
+                    container: true,
                     child: OutlinedButton(
                       onPressed: () => _pickCategory(_lines[i]),
                       style: OutlinedButton.styleFrom(
@@ -307,10 +309,17 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     flex: 2,
+                    // Own semantics node, labelled, so screen readers (and UI
+                    // tests) see the amount box and the Category button as two
+                    // separate controls.
+                    child: Semantics(
+                    container: true,
+                    label: 'Amount for part ${i + 1}',
                     child: TextField(
                       controller: _lines[i].ctrl,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -318,6 +327,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
                       textAlign: TextAlign.right,
                       decoration: const InputDecoration(prefixText: '₹ ', hintText: '0'),
                       onChanged: (_) => setState(() {}),
+                    ),
                     ),
                   ),
                   SizedBox(

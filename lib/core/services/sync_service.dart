@@ -25,13 +25,74 @@ const _uuid = Uuid();
 /// Storage key for the timestamp of the last fully-successful sync.
 const String kLastSuccessfulSyncKey = 'last_successful_sync_at';
 
+/// Storage key for server sync rejections so error reasons survive restarts.
+const String kSyncRejectionsKey = 'sync_rejections_v1';
+
+/// A server rejection or permanent failure recorded during sync so the user sees
+/// why specific changes did not reach the database instead of a silent banner.
+class SyncRejection {
+  final String id;
+  final String entity;
+  final String reason;
+  final int? statusCode;
+  final DateTime recordedAt;
+
+  const SyncRejection({
+    required this.id,
+    required this.entity,
+    required this.reason,
+    this.statusCode,
+    required this.recordedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'entity': entity,
+        'reason': reason,
+        if (statusCode != null) 'statusCode': statusCode,
+        'recordedAt': recordedAt.toIso8601String(),
+      };
+
+  factory SyncRejection.fromJson(Map<String, dynamic> json) => SyncRejection(
+        id: json['id']?.toString() ?? 'unknown',
+        entity: json['entity']?.toString() ?? 'entry',
+        reason: json['reason']?.toString() ?? 'Rejected by server',
+        statusCode: (json['statusCode'] as num?)?.toInt(),
+        recordedAt:
+            DateTime.tryParse(json['recordedAt']?.toString() ?? '')?.toLocal() ??
+                DateTime.now(),
+      );
+}
+
+/// Active server rejections waiting for user review, retry, or discard.
+final syncRejectionsProvider = StateProvider<List<SyncRejection>>((_) => const []);
+
+/// Becomes true once at least one sync run has been attempted in this session.
+final hasAttemptedSyncProvider = StateProvider<bool>((_) => false);
+
 /// Timestamp of the last successful sync, or null if this device has never
 /// completed one. Seeded from storage on first read and updated in-memory after
 /// each successful run so the UI reacts immediately.
 final lastSyncAtProvider = StateProvider<DateTime?>((_) => null);
 
-/// Loads the persisted last-sync time once into [lastSyncAtProvider].
+/// Loads the persisted last-sync time and any saved rejection reasons once.
 final lastSyncBootstrapProvider = FutureProvider<DateTime?>((ref) async {
+  final rejectionsRaw = await SecureStore.read(kSyncRejectionsKey);
+  if (rejectionsRaw != null && rejectionsRaw.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(rejectionsRaw);
+      if (decoded is List) {
+        final loaded = decoded
+            .whereType<Map>()
+            .map((m) => SyncRejection.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
+        if (loaded.isNotEmpty) {
+          ref.read(syncRejectionsProvider.notifier).state = loaded;
+        }
+      }
+    } catch (_) {}
+  }
+
   final raw = await SecureStore.read(kLastSuccessfulSyncKey);
   if (raw == null || raw.isEmpty) return null;
   final parsed = DateTime.tryParse(raw)?.toLocal();
@@ -41,9 +102,19 @@ final lastSyncBootstrapProvider = FutureProvider<DateTime?>((ref) async {
   return parsed;
 });
 
-/// Live count of changes not yet accepted by the server.
+/// Live count of changes not yet accepted by the server (retryable + stuck).
 final pendingSyncCountProvider = StreamProvider<int>((ref) {
   return ref.watch(appDatabaseProvider).syncQueueDao.watchPendingCount();
+});
+
+/// Live count of pending changes still eligible for automatic retry.
+final retryablePendingCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(appDatabaseProvider).syncQueueDao.watchRetryableCount();
+});
+
+/// Live count of pending changes that exhausted retries or were rejected (4xx).
+final stuckSyncCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(appDatabaseProvider).syncQueueDao.watchStuckCount();
 });
 
 /// How worried the user should be about their backup state.
@@ -62,13 +133,23 @@ enum SyncHealth {
 /// Beyond this, un-backed-up data is treated as a real problem, not a blip.
 const Duration kStaleSyncThreshold = Duration(hours: 24);
 
-/// Combines queue depth and last-sync age into one signal for the UI.
+/// Combines queue depth, stuck/rejected state, and last-sync age into one UI signal.
 final syncHealthProvider = Provider<SyncHealth>((ref) {
   final pending = ref.watch(pendingSyncCountProvider).valueOrNull ?? 0;
+  final stuck = ref.watch(stuckSyncCountProvider).valueOrNull ?? 0;
+  final rejections = ref.watch(syncRejectionsProvider);
   final lastSync = ref.watch(lastSyncAtProvider);
+  final bootstrap = ref.watch(lastSyncBootstrapProvider);
+  final hasAttempted = ref.watch(hasAttemptedSyncProvider);
 
+  if (stuck > 0 || rejections.isNotEmpty) return SyncHealth.stale;
   if (pending == 0) return SyncHealth.healthy;
-  // Queued work and no successful sync ever recorded: nothing is backed up.
+  // During cold start or immediately after sign-up before initial sync finishes,
+  // show "Backing up..." instead of flashing a false red "Not backed up" alarm.
+  if (lastSync == null && (bootstrap.isLoading || !hasAttempted)) {
+    return SyncHealth.pending;
+  }
+  // Queued work after sync attempts with no successful sync ever recorded.
   if (lastSync == null) return SyncHealth.stale;
 
   return DateTime.now().difference(lastSync) > kStaleSyncThreshold
@@ -124,17 +205,28 @@ class SyncOutcome {
   /// The underlying error, when [status] is [SyncStatus.failed] or [SyncStatus.timedOut].
   final Object? error;
 
+  /// Specific entries or payloads the server rejected with a reason.
+  final List<SyncRejection> rejections;
+
+  /// Count of queued operations that paused at [SyncQueueDao.maxAttempts].
+  final int stuckCount;
+
   const SyncOutcome({
     required this.status,
     this.pushedCount = 0,
     this.pendingAfter = 0,
     this.error,
+    this.rejections = const [],
+    this.stuckCount = 0,
   });
 
   bool get isSuccess => status == SyncStatus.success;
 
   /// True when this device holds changes the server has not acknowledged.
-  bool get hasUnsyncedData => pendingAfter > 0;
+  bool get hasUnsyncedData => pendingAfter > 0 || rejections.isNotEmpty;
+
+  /// True when the server explicitly rejected one or more items.
+  bool get hasRejections => rejections.isNotEmpty;
 
   /// A short, honest, user-facing description. Never claims success.
   String get message {
@@ -157,11 +249,29 @@ class SyncOutcome {
       return 'A sync is already in progress.';
     }
     if (status == SyncStatus.failed) {
+      if (rejections.isNotEmpty) {
+        return 'Server rejected the sync: ${rejections.first.reason}';
+      }
+      final errReason = SyncService.describeSyncError(error);
+      if (errReason != null) {
+        return 'Sync failed: $errReason';
+      }
       return 'Could not reach the server. Your changes are saved on this '
           'device but are NOT backed up yet.';
     }
+    if (rejections.isNotEmpty) {
+      final first = rejections.first;
+      final more =
+          rejections.length > 1 ? ' (+${rejections.length - 1} more)' : '';
+      return 'Server rejected ${rejections.length} change(s): '
+          '${first.reason}$more';
+    }
     if (pendingAfter > 0) {
       final s = pushedCount == 1 ? '' : 's';
+      if (stuckCount > 0) {
+        return 'Synced $pushedCount change$s, but $stuckCount failed permanently '
+            'and need attention in Settings > Force Sync.';
+      }
       return 'Synced $pushedCount change$s, but $pendingAfter could not be '
           'saved to the server.';
     }
@@ -286,7 +396,7 @@ class SyncService {
         'updatedAt': entry.updatedAt.toIso8601String(),
       };
 
-      await _dio.post(
+      final res = await _dio.post(
         '$serverUrl/entries/batch',
         data: [payload],
         options: Options(
@@ -295,11 +405,28 @@ class SyncService {
           },
         ),
       );
+      final parsedRejections = extractBatchEntryRejections(res.data);
+      if (parsedRejections.isNotEmpty) {
+        final db = _ref.read(appDatabaseProvider);
+        final qId = _uuid.v4();
+        await db.syncQueueDao.enqueue(
+          id: qId,
+          op: 'insert',
+          entity: 'entry',
+          entityId: entry.id,
+          payload: payload,
+        );
+        await db.syncQueueDao.markPermanentlyFailed(qId);
+        await _recordRejections(parsedRejections.values.toList());
+      } else {
+        await _clearRejectionsForIds([entry.id]);
+      }
     } catch (e) {
       try {
         final db = _ref.read(appDatabaseProvider);
+        final qId = _uuid.v4();
         await db.syncQueueDao.enqueue(
-          id: entry.id,
+          id: qId,
           op: 'insert',
           entity: 'entry',
           entityId: entry.id,
@@ -319,6 +446,20 @@ class SyncService {
             'updatedAt': entry.updatedAt.toIso8601String(),
           },
         );
+        if (isPermanentHttpError(e)) {
+          await db.syncQueueDao.markPermanentlyFailed(qId);
+          final reason = describeSyncError(e) ?? 'Rejected by server';
+          await _recordRejections([
+            SyncRejection(
+              id: entry.id,
+              entity: 'entry',
+              reason: reason,
+              statusCode:
+                  e is DioException ? e.response?.statusCode : null,
+              recordedAt: DateTime.now(),
+            ),
+          ]);
+        }
       } catch (_) {}
     }
   }
@@ -428,75 +569,27 @@ class SyncService {
         );
       }
 
-      // 3. Process pending offline ops queue if any
-      final pending = await db.syncQueueDao.getPending();
-      int successCount = 0;
-      for (final op in pending) {
-        if (effectiveCancelToken.isCancelled || opId != _activeOperationId) {
-          return SyncOutcome(
-            status: isTimedOut ? SyncStatus.timedOut : SyncStatus.cancelled,
-            pushedCount: successCount,
-            pendingAfter: await _safePendingCount(),
-          );
-        }
-        if (op.entity == 'entry') {
-          // An op the server keeps rejecting (e.g. an entry in a closed month) is not retried forever.
-          if (op.attempts >= SyncQueueDao.maxAttempts) continue;
+      // 3. Snapshot queued entry and deletion ops BEFORE assembling /sync/batch so
+      //    every queued change is pushed with its categories, accounts, cards, and
+      //    goals already present on the server, avoiding foreign-key rejections and
+      //    clock-skew races on a fixed pushCutoff timestamp.
+      const int successCount = 0;
+      try {
+        final queuedBeforePush = await db.syncQueueDao.getPending();
+        final queuedEntryOpsBeforePush = <SyncQueueTableData>[];
+        for (final op in queuedBeforePush) {
+          if (op.entity != 'entry') continue;
           try {
             final payload = jsonDecode(op.payload);
-            // If payload contains householdId, verify it matches currently active household
-            if (payload is Map && payload.containsKey('householdId') && payload['householdId'] != householdId) {
-              continue; // Skip sync ops belonging to other households
+            if (payload is Map &&
+                payload.containsKey('householdId') &&
+                payload['householdId'] != householdId) {
+              continue;
             }
-
-            if (op.op == 'insert' || op.op == 'update' || op.op == 'delete') {
-              final res = await _dio.post(
-                '$serverUrl/entries/batch',
-                data: [payload],
-                cancelToken: effectiveCancelToken,
-                options: Options(
-                  headers: {
-                    'Authorization': 'Bearer $token',
-                  },
-                ),
-              );
-              // The endpoint returns 201 with {synced, failed}; a rejected entry must stay queued.
-              final body = res.data;
-              final failed = body is Map ? ((body['failed'] as num?)?.toInt() ?? 0) : 0;
-              if (failed > 0) {
-                await db.syncQueueDao.incrementAttempts(op.id);
-                continue;
-              }
-            }
-            await db.syncQueueDao.markSynced(op.id);
-            successCount++;
-          } catch (e) {
-            if (effectiveCancelToken.isCancelled || isTimedOut) {
-              return SyncOutcome(
-                status: isTimedOut ? SyncStatus.timedOut : SyncStatus.cancelled,
-                pushedCount: successCount,
-                pendingAfter: await _safePendingCount(),
-                error: e,
-              );
-            }
-            // Retry later on reconnection
-            try {
-              await db.syncQueueDao.incrementAttempts(op.id);
-            } catch (_) {}
-          }
+          } catch (_) {}
+          queuedEntryOpsBeforePush.add(op);
         }
-      }
 
-      if (effectiveCancelToken.isCancelled || opId != _activeOperationId) {
-        return SyncOutcome(
-          status: isTimedOut ? SyncStatus.timedOut : SyncStatus.cancelled,
-          pushedCount: successCount,
-          pendingAfter: await _safePendingCount(),
-        );
-      }
-
-      // 4. Comprehensive multi-entity PUSH to backend POST /sync/batch FIRST
-      try {
         // Categories
         final categories = await (db.select(db.categoriesTable)..where((c) => c.householdId.equals(householdId))).get();
         final categoriesPayload = categories.map((c) => {
@@ -678,9 +771,8 @@ class SyncService {
               ..where((l) => l.householdId.equals(householdId)))
             .get();
 
-        // Pending hard deletions from syncQueue (all deletable entities, incl. annual targets)
-        final pendingAll = await db.syncQueueDao.getPending();
-        final deletionOps = pendingAll
+        // Pending hard deletions snapshotted before the push (all deletable entities, incl. annual targets)
+        final deletionOps = queuedBeforePush
             .where((op) => op.op == 'delete' && SyncQueueDao.deletableEntities.contains(op.entity))
             .toList();
         final deletionsPayload = deletionOps
@@ -722,6 +814,16 @@ class SyncService {
         );
         debugPrint('Comprehensive Batch Sync to server successful: ${res.data}');
 
+        // Reconcile snapshotted entry ops against server response:
+        // accepted ops are marked synced regardless of push latency; server-rejected
+        // ops are marked permanently failed and surfaced with their exact reason.
+        final batchRejections = await _reconcileEntryOpsAfterBatch(
+          db,
+          res.data,
+          queuedEntryOpsBeforePush,
+          allEntries.map((e) => e.id).toSet(),
+        );
+
         // Mark delete ops as synced (the server applied them or they were already tombstoned)
         for (final op in deletionOps) {
           await db.syncQueueDao.markSynced(op.id);
@@ -729,7 +831,14 @@ class SyncService {
 
         // 4b. Replay month closes/reopens the server has not accepted yet (after the push, so a
         //     server-side close sees this device's entries).
-        await _replayMonthStatusOps(db, serverUrl, token, householdId, cancelToken: effectiveCancelToken);
+        final monthRejections = await _replayMonthStatusOps(
+          db,
+          serverUrl,
+          token,
+          householdId,
+          cancelToken: effectiveCancelToken,
+        );
+        final allRejections = [...batchRejections, ...monthRejections];
 
         if (effectiveCancelToken.isCancelled || opId != _activeOperationId) {
           return SyncOutcome(
@@ -765,10 +874,14 @@ class SyncService {
 
         await _recordSuccessfulSync();
 
+        final stuckCount = await _safeStuckCount();
+        final rejections = _ref.read(syncRejectionsProvider);
         return SyncOutcome(
           status: SyncStatus.success,
           pushedCount: successCount + allEntries.length,
           pendingAfter: await _safePendingCount(),
+          rejections: rejections.isNotEmpty ? rejections : allRejections,
+          stuckCount: stuckCount,
         );
       } catch (e) {
         debugPrint('Error during comprehensive batch sync: $e');
@@ -780,6 +893,36 @@ class SyncService {
             pushedCount: successCount,
             pendingAfter: await _safePendingCount(),
             error: e,
+          );
+        }
+
+        if (isPermanentHttpError(e)) {
+          final reason = describeSyncError(e) ?? 'Rejected by server';
+          final rejection = SyncRejection(
+            id: 'sync_batch',
+            entity: 'sync',
+            reason: reason,
+            statusCode: e is DioException ? e.response?.statusCode : null,
+            recordedAt: DateTime.now(),
+          );
+          await _recordRejections([rejection]);
+          try {
+            final retryableOps = await db.syncQueueDao.getPending();
+            for (final op in retryableOps) {
+              if (op.attempts < SyncQueueDao.maxAttempts &&
+                  (op.entity == 'entry' ||
+                      SyncQueueDao.deletableEntities.contains(op.entity))) {
+                await db.syncQueueDao.markPermanentlyFailed(op.id);
+              }
+            }
+          } catch (_) {}
+          return SyncOutcome(
+            status: SyncStatus.failed,
+            pushedCount: successCount,
+            pendingAfter: await _safePendingCount(),
+            error: e,
+            rejections: [rejection],
+            stuckCount: await _safeStuckCount(),
           );
         }
 
@@ -801,6 +944,8 @@ class SyncService {
           pushedCount: successCount,
           pendingAfter: await _safePendingCount(),
           error: e,
+          rejections: _ref.read(syncRejectionsProvider),
+          stuckCount: await _safeStuckCount(),
         );
       }
     } finally {
@@ -808,7 +953,200 @@ class SyncService {
       if (_activeCancelToken == effectiveCancelToken) {
         _activeCancelToken = null;
       }
+      _ref.read(hasAttemptedSyncProvider.notifier).state = true;
       _isSyncRunning = false;
+    }
+  }
+
+  /// Extracts `{id: SyncRejection}` from `/entries/batch` or `/sync/batch` responses.
+  static Map<String, SyncRejection> extractBatchEntryRejections(
+      Object? responseBody) {
+    final result = <String, SyncRejection>{};
+    if (responseBody is Map) {
+      final info = responseBody['entries'];
+      if (info is Map) {
+        _collectRejectionsInto(info['rejected'], result);
+      }
+      if (responseBody.containsKey('rejected')) {
+        _collectRejectionsInto(responseBody['rejected'], result);
+      }
+    }
+    return result;
+  }
+
+  static void _collectRejectionsInto(
+      Object? rawList, Map<String, SyncRejection> out) {
+    if (rawList is! List) return;
+    final now = DateTime.now();
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final id = item['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      final reason = item['reason']?.toString().trim();
+      out[id] = SyncRejection(
+        id: id,
+        entity: 'entry',
+        reason: (reason == null || reason.isEmpty) ? 'Rejected by server' : reason,
+        recordedAt: now,
+      );
+    }
+  }
+
+  /// Returns true for permanent HTTP 4xx client/validation errors that retrying
+  /// the exact same payload cannot resolve (401/403/408/429 remain retryable).
+  static bool isPermanentHttpError(Object? error) {
+    if (error is! DioException) return false;
+    final code = error.response?.statusCode;
+    if (code == null || code < 400 || code >= 500) return false;
+    return code != 401 && code != 403 && code != 408 && code != 429;
+  }
+
+  /// Formats a concise server validation or HTTP error message when available.
+  static String? describeSyncError(Object? error) {
+    if (error is! DioException) return null;
+    final status = error.response?.statusCode;
+    final data = error.response?.data;
+    String? detail;
+    if (data is Map) {
+      final msg = data['message'];
+      if (msg is List && msg.isNotEmpty) {
+        detail = msg.take(2).map((e) => e.toString()).join('; ');
+      } else if (msg is String && msg.trim().isNotEmpty) {
+        detail = msg.trim();
+      } else if (data['error'] is String &&
+          (data['error'] as String).trim().isNotEmpty) {
+        detail = (data['error'] as String).trim();
+      }
+    } else if (data is String && data.trim().isNotEmpty) {
+      detail = data.trim();
+    }
+    if (detail != null && status != null) {
+      return 'HTTP $status: $detail';
+    }
+    if (status != null && isPermanentHttpError(error)) {
+      return 'HTTP $status ${error.response?.statusMessage ?? ''}'.trim();
+    }
+    return detail;
+  }
+
+  Future<List<SyncRejection>> _reconcileEntryOpsAfterBatch(
+    AppDatabase db,
+    Object? responseBody,
+    List<SyncQueueTableData> queuedEntryOpsBeforePush,
+    Set<String> pushedEntryIds,
+  ) async {
+    try {
+      int failed = 0;
+      if (responseBody is Map && responseBody['entries'] is Map) {
+        final info = responseBody['entries'] as Map;
+        failed = (info['failed'] as num?)?.toInt() ?? 0;
+      }
+      final rejectedMap = extractBatchEntryRejections(responseBody);
+
+      // Clear prior entry rejections that did not re-occur for pushed entries.
+      final clearedIds = queuedEntryOpsBeforePush
+          .map((op) => op.entityId)
+          .where((id) => !rejectedMap.containsKey(id))
+          .toList();
+      if (clearedIds.isNotEmpty || rejectedMap.isEmpty) {
+        await _clearRejectionsForIds([
+          ...clearedIds,
+          if (failed == 0 && rejectedMap.isEmpty) ...pushedEntryIds,
+          'sync_batch',
+        ]);
+      }
+
+      if (failed > 0 && rejectedMap.isEmpty) {
+        // Server reported failures without per-id reasons: keep queued so data is not lost.
+        return const [];
+      }
+
+      for (final op in queuedEntryOpsBeforePush) {
+        if (rejectedMap.containsKey(op.entityId)) {
+          await db.syncQueueDao.markPermanentlyFailed(op.id);
+          continue;
+        }
+        if (op.op == 'delete' || pushedEntryIds.contains(op.entityId)) {
+          await db.syncQueueDao.markSynced(op.id);
+        }
+      }
+
+      if (rejectedMap.isNotEmpty) {
+        final list = rejectedMap.values.toList();
+        await _recordRejections(list);
+        return list;
+      }
+      return const [];
+    } catch (e) {
+      debugPrint('[SyncService] Could not reconcile sync queue: $e');
+      return const [];
+    }
+  }
+
+  Future<void> _recordRejections(List<SyncRejection> incoming) async {
+    if (incoming.isEmpty) return;
+    final current = Map<String, SyncRejection>.fromEntries(
+      _ref.read(syncRejectionsProvider).map((r) => MapEntry(r.id, r)),
+    );
+    for (final r in incoming) {
+      current[r.id] = r;
+    }
+    final next = current.values.toList();
+    _ref.read(syncRejectionsProvider.notifier).state = next;
+    try {
+      await SecureStore.write(
+        kSyncRejectionsKey,
+        jsonEncode(next.map((r) => r.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _clearRejectionsForIds(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final idSet = ids.toSet();
+    final existing = _ref.read(syncRejectionsProvider);
+    final next = existing.where((r) => !idSet.contains(r.id)).toList();
+    if (next.length == existing.length) return;
+    _ref.read(syncRejectionsProvider.notifier).state = next;
+    try {
+      if (next.isEmpty) {
+        await SecureStore.delete(kSyncRejectionsKey);
+      } else {
+        await SecureStore.write(
+          kSyncRejectionsKey,
+          jsonEncode(next.map((r) => r.toJson()).toList()),
+        );
+      }
+    } catch (_) {}
+  }
+
+  /// Resets paused/failed operations to 0 attempts and immediately runs a sync.
+  Future<SyncOutcome> retryStuckOperations() async {
+    final db = _ref.read(appDatabaseProvider);
+    await db.syncQueueDao.retryStuckOps();
+    _ref.read(syncRejectionsProvider.notifier).state = const [];
+    try {
+      await SecureStore.delete(kSyncRejectionsKey);
+    } catch (_) {}
+    return syncAllQueue();
+  }
+
+  /// Discards paused/rejected operations so the queue and banner clear cleanly.
+  Future<void> discardStuckOperations() async {
+    final db = _ref.read(appDatabaseProvider);
+    await db.syncQueueDao.discardStuckOps();
+    _ref.read(syncRejectionsProvider.notifier).state = const [];
+    try {
+      await SecureStore.delete(kSyncRejectionsKey);
+    } catch (_) {}
+  }
+
+  Future<int> _safeStuckCount() async {
+    try {
+      final stuck = await _ref.read(appDatabaseProvider).syncQueueDao.getStuckOps();
+      return stuck.length;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -1384,7 +1722,7 @@ class SyncService {
   }
 
   /// Sends queued month closes/reopens for this household to the server.
-  Future<void> _replayMonthStatusOps(
+  Future<List<SyncRejection>> _replayMonthStatusOps(
     AppDatabase db,
     String serverUrl,
     String token,
@@ -1394,8 +1732,9 @@ class SyncService {
     final ops = (await db.syncQueueDao.getPending())
         .where((op) => op.entity == 'month_status' && op.id == 'month_status:$householdId:${op.entityId}')
         .toList();
+    final rejections = <SyncRejection>[];
     for (final op in ops) {
-      if (cancelToken?.isCancelled ?? false) return;
+      if (cancelToken?.isCancelled ?? false) return rejections;
       if (op.attempts >= SyncQueueDao.maxAttempts) continue;
       final path = op.op == 'close' ? 'close' : 'reopen';
       try {
@@ -1405,14 +1744,29 @@ class SyncService {
           options: Options(headers: {'Authorization': 'Bearer $token'}),
         );
         await db.syncQueueDao.markSynced(op.id);
+        await _clearRejectionsForIds([op.id]);
       } catch (e) {
-        if (cancelToken?.isCancelled ?? false) return;
+        if (cancelToken?.isCancelled ?? false) return rejections;
         if (e is DioException && e.response?.statusCode == 404 && op.op == 'reopen') {
           await db.syncQueueDao.markSynced(op.id);
+          await _clearRejectionsForIds([op.id]);
+        } else if (isPermanentHttpError(e)) {
+          await db.syncQueueDao.markPermanentlyFailed(op.id);
+          final reason = describeSyncError(e) ?? 'Month $path rejected by server';
+          final r = SyncRejection(
+            id: op.id,
+            entity: 'month_status',
+            reason: reason,
+            statusCode: e is DioException ? e.response?.statusCode : null,
+            recordedAt: DateTime.now(),
+          );
+          rejections.add(r);
+          await _recordRejections([r]);
         } else {
           await db.syncQueueDao.incrementAttempts(op.id);
         }
       }
     }
+    return rejections;
   }
 }

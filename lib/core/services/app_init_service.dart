@@ -57,6 +57,10 @@ class AppInitService {
         .get();
     for (final entry in mangledEntries) {
       final catId = entry.categoryId;
+      // System categories ('lend-system-cat-<household>' ...) legitimately contain
+      // '-cat-'. Stripping their prefix turned them into 'cat-<household>', a
+      // category that does not exist, so the server rejected those entries.
+      if (catId.contains('-system-cat-')) continue;
       final catIdx = catId.indexOf('-cat-');
       final customIdx = catId.indexOf('-custom-');
       String? cleanId;
@@ -71,6 +75,11 @@ class AppInitService {
       }
     }
 
+    // One-time repair: earlier versions turned system category ids into
+    // 'cat-<household>' on every start. Put those entries back on the right
+    // system category, using the note the borrow/lend/bill flows write.
+    await _restoreMangledSystemCategories(db);
+
     // Clean up any dummy categories whose id was mangled and name is just the raw id
     await (db.delete(db.categoriesTable)
           ..where((c) =>
@@ -80,6 +89,57 @@ class AppInitService {
 
     // ── 3. System categories for 'local' offline household ─────────────────
     await db.ensureSystemCategoriesForHousehold(localHouseholdId);
+  }
+
+  /// Maps the note prefix written by the lend / borrow / bill-payment flows to
+  /// the system category it belongs to.
+  static const _systemCategoryByNotePrefix = <String, String>{
+    'Lent to:': 'lend',
+    'Borrowed:': 'borrow',
+    'Paid:': 'bill-pay',
+    'Returned by:': 'return-received',
+  };
+
+  /// Restores entries whose system category id was corrupted to
+  /// 'cat-<household>'. Only touches entries whose note identifies the flow and
+  /// only when the target system category exists. Safe to run repeatedly.
+  static Future<void> _restoreMangledSystemCategories(AppDatabase db) async {
+    try {
+      final candidates = await (db.select(db.entriesTable)
+            ..where((e) => e.categoryId.like('cat-%')))
+          .get();
+      for (final entry in candidates) {
+        final householdPart = entry.categoryId.substring('cat-'.length);
+        // Corrupted ids are exactly 'cat-' + the household id they came from.
+        if (householdPart.isEmpty ||
+            (householdPart != entry.householdId && householdPart != 'local')) {
+          continue;
+        }
+        final note = entry.note ?? '';
+        String? suffix;
+        for (final e in _systemCategoryByNotePrefix.entries) {
+          if (note.startsWith(e.key)) {
+            suffix = e.value;
+            break;
+          }
+        }
+        if (suffix == null) continue;
+        final target = '$suffix-system-cat-$householdPart';
+        final exists = await (db.select(db.categoriesTable)
+              ..where((c) => c.id.equals(target)))
+            .getSingleOrNull();
+        if (exists == null) continue;
+        await (db.update(db.entriesTable)..where((e) => e.id.equals(entry.id)))
+            .write(EntriesTableCompanion(
+          categoryId: Value(target),
+          // Newer than the copy the server may already hold, so the repair
+          // reaches it on the next sync.
+          updatedAt: Value(DateTime.now()),
+        ));
+      }
+    } catch (_) {
+      // Repair is best-effort; never block app start.
+    }
   }
 
   /// Clears only explicit demo-user dummy data (never deletes real user data).
@@ -234,6 +294,7 @@ class AppInitService {
     await seedForHousehold(db, householdId);
     // Ensure system categories (lend, borrow, bill-pay, return-received) exist for this household.
     await db.ensureSystemCategoriesForHousehold(householdId);
+    await _restoreMangledSystemCategories(db);
   }
 
   /// Wipes all user data from the local Drift database.

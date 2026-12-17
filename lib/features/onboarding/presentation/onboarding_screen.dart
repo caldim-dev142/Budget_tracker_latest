@@ -20,7 +20,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Welcome to Budget Tracker'),
+        title: const Text('Welcome to CalBudget'),
         centerTitle: true,
       ),
       body: SafeArea(

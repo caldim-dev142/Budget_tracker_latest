@@ -638,10 +638,12 @@ class _CardTransactionsSheet extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Edit transaction',
                             icon: const Icon(Icons.edit_outlined, size: 18),
                             onPressed: () => _showEditCardTxnDialog(context, ref, card, t),
                           ),
                           IconButton(
+                            tooltip: 'Delete transaction',
                             icon: Icon(Icons.delete_outline_rounded, size: 18, color: Theme.of(context).colorScheme.error),
                             onPressed: () async {
                               final confirm = await AppFeedback.showConfirmDialog(

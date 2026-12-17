@@ -259,6 +259,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Back on "Create Account" goes back to "Sign In" instead of closing the
+    // app. On "Sign In" Back behaves normally.
+    return PopScope(
+      canPop: !_isRegister,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isRegister) setState(() => _isRegister = false);
+      },
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final authState = ref.watch(authStateNotifierProvider);
     final isLoading = authState.isLoading || _isGoogleLoading;
     final cs = Theme.of(context).colorScheme;
@@ -319,7 +331,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text(
                       _isRegister
                           ? 'Start tracking your household budget'
-                          : 'Sign in to your Budget Tracker',
+                          : 'Sign in to your CalBudget',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -355,6 +367,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         labelText: 'Password',
                         prefixIcon: const Icon(Icons.lock_outlined),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                           icon: Icon(_obscurePassword
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined),

@@ -615,10 +615,12 @@ class _SinkingFundCard extends ConsumerWidget {
                             children: [
                               MoneyText(Money(m.amountPaise), style: TextStyle(color: isContrib ? Colors.green : Colors.red, fontWeight: FontWeight.w700)),
                               IconButton(
+                                tooltip: 'Edit movement',
                                 icon: const Icon(Icons.edit_outlined, size: 18),
                                 onPressed: () => _showEditMovementDialog(context, ref, m),
                               ),
                               IconButton(
+                                tooltip: 'Delete movement',
                                 icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
                                 onPressed: () async {
                                   final confirm = await AppFeedback.showConfirmDialog(
