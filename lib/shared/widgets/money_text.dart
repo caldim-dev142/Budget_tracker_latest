@@ -89,3 +89,30 @@ class MoneyText extends StatelessWidget {
     };
   }
 }
+
+/// Constrains a monetary [child] to a single scaled-down line so large amounts
+/// never overflow horizontally or crush sibling labels into vertical wrapping.
+class FittedAmount extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+  final AlignmentGeometry alignment;
+
+  const FittedAmount({
+    super.key,
+    required this.child,
+    this.maxWidth = 150,
+    this.alignment = Alignment.centerRight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: alignment,
+        child: child,
+      ),
+    );
+  }
+}

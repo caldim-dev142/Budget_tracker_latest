@@ -15,7 +15,7 @@ class MonthSwitcher extends ConsumerWidget {
     final isClosed = ref.watch(isCurrentMonthClosedProvider).valueOrNull ?? false;
     final cs = Theme.of(context).colorScheme;
 
-    return Container(
+    return FittedBox(fit: BoxFit.scaleDown, child: Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(20),
@@ -107,6 +107,6 @@ class MonthSwitcher extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }

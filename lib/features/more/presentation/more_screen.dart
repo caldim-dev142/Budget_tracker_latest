@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,8 +83,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         path: '/more/subscriptions',
       ),
       _MoreItem(
-        title: 'Import CSV',
-        subtitle: 'Bank statement to transactions',
+        title: 'Import CSV / Excel',
+        subtitle: 'Bank statement (.csv or .xlsx) to transactions',
         icon: Icons.upload_file_rounded,
         color: Colors.cyan.shade700,
         path: '/more/import-csv',
@@ -254,11 +255,16 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            // Tile height follows the text size, so big fonts / small phones
+            // never overflow (a fixed aspect ratio did).
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 1.15,
+              mainAxisExtent: math.max(
+                138.0,
+                84.0 + 58.0 * MediaQuery.textScalerOf(context).scale(1.0),
+              ),
             ),
             itemCount: sections.length,
             itemBuilder: (context, index) {
@@ -292,6 +298,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       const Spacer(),
                       Text(
                         item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,

@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../auth/providers/auth_providers.dart';
 
 /// S1 — Splash Screen (doc 09 S1).
-/// Bootstrap: open DB, restore session, biometric gate, route to login or dashboard.
+/// Plays the CalBudget intro video seamlessly on top of the matching cream canvas
+/// while bootstrapping session restore, with zero black flash or second splash.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -15,45 +20,145 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
+  static const Color _videoCanvasColor = Color(0xFFF7F6F0);
+
+  late final AnimationController _animController;
+  late final Animation<double> _fadeAnim;
+  VideoPlayerController? _videoController;
+  bool _videoReady = false;
+  bool _firstFrameVisible = false;
+  bool _videoFailed = false;
+  bool _disposed = false;
+  final Completer<void> _splashDone = Completer<void>();
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 500),
     );
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeIn);
     _animController.forward();
-    _bootstrap();
+    _initVideoAndBootstrap();
   }
 
-  Future<void> _bootstrap() async {
-    // Ensure minimum splash display time
-    await Future.delayed(const Duration(milliseconds: 1200));
+  Future<void> _initVideoAndBootstrap() async {
+    // Load/play splash video and restore auth session in parallel so login/entry is fast.
+    await Future.wait([
+      _initVideo(),
+      _waitForAuthLoaded(),
+    ]);
+    if (mounted && !_disposed) {
+      // Router redirect handles auth state -> login or dashboard
+      context.go('/dashboard');
+    }
+  }
 
-    if (!mounted) return;
+  void _completeSplash() {
+    if (!_splashDone.isCompleted) {
+      _splashDone.complete();
+    }
+  }
+
+  Future<void> _initVideo() async {
+    VideoPlayerController? controller;
+    try {
+      controller = VideoPlayerController.asset('assets/calbudget.mp4');
+      await controller.initialize().timeout(const Duration(milliseconds: 1200));
+      if (_disposed || !mounted) {
+        if (controller.value.isInitialized) {
+          unawaited(controller.dispose().catchError((_) {}));
+        }
+        return;
+      }
+      await controller.setVolume(0);
+      await controller.setLooping(false);
+      try {
+        await controller.setPlaybackSpeed(1.35);
+      } catch (_) {}
+      controller.addListener(_onVideoTick);
+      _videoController = controller;
+      setState(() => _videoReady = true);
+      await controller.play();
+
+      // Give ExoPlayer ~60ms to composite frame 0 before revealing the texture,
+      // preventing the brief black surface frame while hardware buffers warm up.
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 60)).then((_) {
+        if (!_disposed && mounted && !_firstFrameVisible) {
+          setState(() => _firstFrameVisible = true);
+        }
+      }));
+
+      // Wait until the video finishes (1.35x speed) or cap at 2.6s so login stays snappy.
+      final duration = controller.value.duration;
+      final scaledMs = duration > Duration.zero
+          ? (duration.inMilliseconds / 1.35).round() + 150
+          : 2600;
+      final waitLimit = Duration(milliseconds: scaledMs.clamp(1200, 2600));
+      await Future.any([
+        _splashDone.future,
+        Future<void>.delayed(waitLimit),
+      ]);
+    } catch (_) {
+      // Fallback cleanly on environments without a platform video decoder (e.g. unit tests).
+      // Do NOT await dispose() if initialize() failed before creating the native player,
+      // because video_player's _creatingCompleter never completes on creation error.
+      if (controller != null && controller.value.isInitialized) {
+        unawaited(controller.dispose().catchError((_) {}));
+      }
+      if (!_disposed && mounted) {
+        setState(() => _videoFailed = true);
+        await Future.any([
+          _splashDone.future,
+          Future<void>.delayed(const Duration(milliseconds: 800)),
+        ]);
+      }
+    } finally {
+      _completeSplash();
+    }
+  }
+
+  void _onVideoTick() {
+    final controller = _videoController;
+    if (controller == null || !controller.value.isInitialized) return;
+    final value = controller.value;
+    if (!_firstFrameVisible && value.position > Duration.zero && mounted && !_disposed) {
+      setState(() => _firstFrameVisible = true);
+    }
+    if (value.isCompleted ||
+        (value.duration > Duration.zero &&
+            value.position >= value.duration - const Duration(milliseconds: 50))) {
+      _completeSplash();
+    }
+  }
+
+  Future<void> _waitForAuthLoaded() async {
+    if (!mounted || _disposed) return;
 
     // Wait until auth state has finished loading (session restore completes)
-    // Poll until the state is no longer AsyncLoading
     int waited = 0;
-    while (mounted) {
+    while (mounted && !_disposed) {
       final authState = ref.read(authStateNotifierProvider);
       if (!authState.isLoading) break;
-      if (waited >= 3000) break; // max 3s safety timeout
-      await Future.delayed(const Duration(milliseconds: 100));
-      waited += 100;
-    }
-    if (mounted) {
-      // Router redirect handles auth state → login or dashboard
-      context.go('/dashboard');
+      if (waited >= 2500) break; // max 2.5s safety timeout
+      await Future.delayed(const Duration(milliseconds: 50));
+      waited += 50;
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    if (!_splashDone.isCompleted) {
+      _splashDone.complete();
+    }
+    _videoController?.removeListener(_onVideoTick);
+    final controller = _videoController;
+    _videoController = null;
+    if (controller != null && controller.value.isInitialized) {
+      unawaited(controller.dispose().catchError((_) {}));
+    }
     _animController.dispose();
     super.dispose();
   }
@@ -61,6 +166,57 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final controller = _videoController;
+
+    // Keep the exact cream canvas visible while the video prepares or warms frame 0
+    // so the user never sees a dark fallback splash screen before the video starts.
+    if (!_videoFailed) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _completeSplash,
+          child: Scaffold(
+            backgroundColor: _videoCanvasColor,
+            body: (_videoReady && controller != null && controller.value.isInitialized)
+              ? AnimatedOpacity(
+                  opacity: _firstFrameVisible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 120),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final screenAspect = constraints.maxWidth /
+                          (constraints.maxHeight > 0 ? constraints.maxHeight : 1);
+                      final videoAspect = controller.value.aspectRatio > 0
+                          ? controller.value.aspectRatio
+                          : 9 / 16;
+                      // Cover on phones so it fills edge-to-edge cleanly; contain on wide tablets
+                      // so the CalBudget logo and title are never cropped.
+                      final fit = screenAspect <= videoAspect * 1.35
+                          ? BoxFit.cover
+                          : BoxFit.contain;
+
+                      return SizedBox.expand(
+                        child: FittedBox(
+                          fit: fit,
+                          child: SizedBox(
+                            width: controller.value.size.width > 0
+                                ? controller.value.size.width
+                                : 720,
+                            height: controller.value.size.height > 0
+                                ? controller.value.size.height
+                                : 1280,
+                            child: VideoPlayer(controller),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                )
+              : const SizedBox.expand(),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -70,7 +226,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Logo
               Container(
                 width: 80,
                 height: 80,

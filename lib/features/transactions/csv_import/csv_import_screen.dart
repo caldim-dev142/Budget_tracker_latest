@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -10,12 +10,17 @@ import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/money.dart';
 import '../../../data/local/database.dart';
 import '../../../domain/entities/entry.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../categorize/category_rules.dart';
 import '../../categorize/category_rules_screen.dart';
 import '../providers/transactions_providers.dart';
 import 'csv_import_parser.dart';
 import 'csv_import_service.dart';
+import 'statement_categorizer.dart';
+import 'statement_reader.dart';
+import 'pdf_statement_parser.dart';
+import 'pdf_text_extractor.dart';
 import '../../household/household_role.dart';
 import '../../../core/theme/app_reveal.dart';
 
@@ -27,7 +32,7 @@ final _importAccountsProvider = StreamProvider.autoDispose<List<AccountsTableDat
   return db.accountDao.watchActiveAccounts(householdId: hh);
 });
 
-/// Import bank-statement CSV: pick → map columns → preview → import.
+/// Import bank-statement CSV or Excel (.xlsx): pick → map columns → preview → import.
 class CsvImportScreen extends ConsumerStatefulWidget {
   const CsvImportScreen({super.key});
 
@@ -37,10 +42,14 @@ class CsvImportScreen extends ConsumerStatefulWidget {
 
 class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   String? _fileName;
+  String _fileFormat = 'csv';
+  List<ParsedStatementSheet> _sheets = const [];
+  int _selectedSheetIndex = 0;
   List<List<String>> _rows = const [];
   bool _busy = false;
 
   // Mapping
+  int _headerRowIndex = 0;
   bool _hasHeader = true;
   int _dateCol = -1;
   int _descCol = -1;
@@ -57,6 +66,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
   // Preview
   List<PreviewRow>? _preview;
+  StatementCategorizer? _fallback;
 
   String get _householdId => ref.read(authStateProvider).valueOrNull?.householdId ?? 'local';
   String get _userId => ref.read(authStateProvider).valueOrNull?.userId ?? 'local-user';
@@ -65,7 +75,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
   List<String> get _columnLabels {
     final n = _columnCount;
-    final header = _rows.isNotEmpty ? _rows.first : const <String>[];
+    final header = (_headerRowIndex >= 0 && _headerRowIndex < _rows.length)
+        ? _rows[_headerRowIndex]
+        : const <String>[];
     return [
       for (var i = 0; i < n; i++)
         _hasHeader && i < header.length && header[i].trim().isNotEmpty
@@ -75,57 +87,180 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['csv', 'txt'],
-      withData: true,
-    );
-    final file = result?.files.single;
-    if (file == null || !mounted) return;
-    final bytes = file.bytes;
-    if (bytes == null) {
-      AppFeedback.showError(context, 'Could not read that file.');
+    FilePickerResult? result;
+    try {
+      // Use FileType.any so Android / Vivo / Samsung file managers never gray
+      // out .csv or .xlsx files when MIME registries differ.
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+        allowMultiple: false,
+        withData: true,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppFeedback.showError(context, 'Could not open file picker', error: e);
       return;
     }
-    if (bytes.length > _maxFileBytes) {
-      AppFeedback.showWarning(context, 'File is larger than 10 MB. Split it into smaller files.');
+
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final file = result.files.first;
+    final lowerName = file.name.trim().toLowerCase();
+
+    const allowedExts = ['.csv', '.txt', '.xlsx', '.xls', '.pdf'];
+    if (lowerName.contains('.') && !allowedExts.any(lowerName.endsWith)) {
+      AppFeedback.showWarning(
+        context,
+        'Unsupported file "${file.name}". Please choose a PDF, CSV (.csv) or Excel (.xlsx) file.',
+      );
       return;
     }
+
     setState(() => _busy = true);
     try {
-      final text = utf8.decode(bytes, allowMalformed: true);
-      final rows = await compute(parseCsv, text);
+      var bytes = file.bytes;
+      if ((bytes == null || bytes.isEmpty) && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
+        bytes = await File(file.path!).readAsBytes();
+      }
       if (!mounted) return;
-      if (rows.isEmpty) {
+      if (bytes == null || bytes.isEmpty) {
         setState(() => _busy = false);
-        AppFeedback.showWarning(context, 'The file has no rows.');
+        AppFeedback.showError(context, 'Could not read that file. Try saving it to Downloads first.');
         return;
       }
+      if (bytes.length > _maxFileBytes) {
+        setState(() => _busy = false);
+        AppFeedback.showWarning(context, 'File is larger than 10 MB. Split it into smaller files.');
+        return;
+      }
+
+      final isPdf = lowerName.endsWith('.pdf') ||
+          (bytes.length > 4 && bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46);
+      ParsedStatementFile parsed;
+      if (isPdf) {
+        final res = await _readPdf(bytes);
+        if (!mounted) return;
+        if (res == null) {
+          setState(() => _busy = false);
+          return;
+        }
+        parsed = res.file;
+        final unchecked = res.totalRows - res.verifiedRows;
+        AppFeedback.showWarning(
+          context,
+          res.usedBalance
+              ? 'Read ${res.totalRows} rows from the PDF. ${res.verifiedRows} matched your running balance'
+                  '${unchecked > 0 ? '; check the other $unchecked carefully' : ''}.'
+              : 'Read ${res.totalRows} rows from the PDF using Dr/Cr marks. Please check amounts in the preview.',
+        );
+      } else {
+        parsed = await compute(parseStatementBytes, (bytes, file.name));
+      }
+      if (!mounted) return;
+      if (parsed.sheets.isEmpty || parsed.sheets.every((s) => s.rows.isEmpty)) {
+        setState(() => _busy = false);
+        AppFeedback.showWarning(context, 'The file has no readable rows.');
+        return;
+      }
+
       setState(() {
         _fileName = file.name;
-        _rows = rows;
+        _fileFormat = parsed.format;
+        _sheets = parsed.sheets;
+        _selectedSheetIndex = 0;
+        _rows = parsed.sheets.first.rows;
         _preview = null;
         _busy = false;
         _autoMap();
       });
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppFeedback.showWarning(context, e.message);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      AppFeedback.showError(context, 'Could not read the CSV file', error: e);
+      AppFeedback.showError(context, 'Could not read the statement file', error: e);
     }
   }
 
+  /// Reads a PDF statement on the phone. Asks for the password when needed.
+  /// Returns null when the user cancels or the PDF cannot be used (a message
+  /// has been shown).
+  Future<PdfStatementResult?> _readPdf(Uint8List bytes) async {
+    String? password;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final lines = await extractPdfLines(bytes, password: password);
+        return parsePdfStatementLines(lines);
+      } on PdfPasswordRequired {
+        if (!mounted) return null;
+        password = await _askPdfPassword(wrong: password != null);
+        if (password == null) return null;
+      } on FormatException catch (e) {
+        if (mounted) AppFeedback.showWarning(context, e.message);
+        return null;
+      } catch (e) {
+        if (mounted) {
+          AppFeedback.showError(context, 'Could not read this PDF. Try the CSV or Excel version from your bank.', error: e);
+        }
+        return null;
+      }
+    }
+    if (mounted) AppFeedback.showWarning(context, 'The PDF password was not accepted.');
+    return null;
+  }
+
+  Future<String?> _askPdfPassword({required bool wrong}) {
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('PDF is password protected'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: 'PDF password',
+            helperText: 'Used only on this phone to open the file. It is not saved.',
+            errorText: wrong ? 'That password did not work' : null,
+          ),
+          onSubmitted: (v) => Navigator.pop(dCtx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dCtx, ctrl.text), child: const Text('Open')),
+        ],
+      ),
+    ).whenComplete(ctrl.dispose);
+  }
+
+  void _selectSheet(int idx) {
+    if (idx < 0 || idx >= _sheets.length) return;
+    setState(() {
+      _selectedSheetIndex = idx;
+      _rows = _sheets[idx].rows;
+      _preview = null;
+      _autoMap();
+    });
+  }
+
   void _autoMap() {
-    final header = _rows.first;
+    if (_rows.isEmpty) return;
+    _headerRowIndex = detectHeaderRowIndex(_rows);
+    final header = _rows[_headerRowIndex];
     _dateCol = guessColumn(header, const ['txn date', 'transaction date', 'value date', 'date']);
-    _descCol = guessColumn(header, const ['narration', 'description', 'particulars', 'details', 'remarks', 'merchant'],
-        exclude: {_dateCol});
-    _debitCol = guessColumn(header, const ['withdrawal', 'debit', 'dr amount']);
-    _creditCol = guessColumn(header, const ['deposit', 'credit', 'cr amount']);
+    _descCol = guessColumn(
+      header,
+      const ['narration', 'description', 'particulars', 'details', 'remarks', 'merchant', 'note'],
+      exclude: {_dateCol},
+    );
+    _debitCol = guessColumn(header, const ['withdrawal', 'debit', 'dr amount', 'paid out']);
+    _creditCol = guessColumn(header, const ['deposit', 'credit', 'cr amount', 'paid in']);
     _amountCol = guessColumn(header, const ['amount', 'amt'], exclude: {_debitCol, _creditCol});
     _typeCol = guessColumn(header, const ['dr/cr', 'cr/dr', 'type'], exclude: {_dateCol, _descCol});
     _layout = (_debitCol >= 0 && _creditCol >= 0) ? AmountLayout.debitCredit : AmountLayout.signed;
-    _hasHeader = _dateCol >= 0 || _descCol >= 0;
+    _hasHeader = _dateCol >= 0 || _descCol >= 0 || _debitCol >= 0 || _creditCol >= 0 || _amountCol >= 0;
     if (_dateCol < 0) _dateCol = 0;
     if (_descCol < 0) _descCol = _columnCount > 1 ? 1 : 0;
   }
@@ -150,6 +285,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     setState(() => _busy = true);
     final mapping = CsvMapping(
       hasHeader: _hasHeader,
+      headerRowIndex: _headerRowIndex,
       dateCol: _dateCol,
       descriptionCol: _descCol,
       dateFormat: _dateFormat,
@@ -168,9 +304,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       } catch (_) {
         matcher = null; // rules are optional; import still works with defaults
       }
-      final preview = await ref
-          .read(csvImportServiceProvider)
-          .annotate(mapped, householdId: _householdId, matcher: matcher);
+      final service = ref.read(csvImportServiceProvider);
+      _fallback = await service.loadCategorizer(_householdId);
+      final preview = await service.annotate(mapped, householdId: _householdId, matcher: matcher, fallback: _fallback);
       if (!mounted) return;
       setState(() {
         _preview = preview;
@@ -261,7 +397,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     final preview = _preview;
     return _guard(Scaffold(
       appBar: AppBar(
-        title: Text(preview == null ? 'Import CSV' : 'Preview import'),
+        title: Text(preview == null ? 'Import CSV / Excel' : 'Preview import'),
         leading: preview == null
             ? null
             : IconButton(
@@ -295,7 +431,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<int>(
-          key: ValueKey('$label-$value-${labels.length}-$_hasHeader'),
+          key: ValueKey('$label-$value-${labels.length}-$_hasHeader-$_headerRowIndex'),
           initialValue: value,
           isExpanded: true,
           decoration: InputDecoration(labelText: label),
@@ -316,27 +452,103 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         OutlinedButton.icon(
           onPressed: _pickFile,
           icon: const Icon(Icons.upload_file_rounded),
-          label: Text(_fileName == null ? 'Choose CSV file' : 'Change file'),
+          label: Text(_fileName == null ? 'Choose PDF, CSV or Excel file' : 'Change file'),
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         ),
         if (_fileName == null)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Export your bank statement as CSV, then choose it here. You will match the columns '
-              'and check every row before anything is saved.',
-              style: TextStyle(color: cs.onSurfaceVariant),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Upload your bank statement as PDF, CSV (.csv / .txt) or Excel (.xlsx). '
+                  'You will match the columns and review every row before anything is saved.',
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                const Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Chip(avatar: Icon(Icons.picture_as_pdf_outlined, size: 16), label: Text('PDF')),
+                    Chip(avatar: Icon(Icons.table_chart_outlined, size: 16), label: Text('Excel .xlsx')),
+                    Chip(avatar: Icon(Icons.description_outlined, size: 16), label: Text('CSV .csv')),
+                    Chip(avatar: Icon(Icons.text_snippet_outlined, size: 16), label: Text('Text .txt')),
+                  ],
+                ),
+              ],
             ),
           ),
         if (_fileName != null) ...[
           const SizedBox(height: 8),
-          Text('$_fileName · ${_rows.length} lines', style: TextStyle(color: cs.onSurfaceVariant)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('First line is a header'),
-            value: _hasHeader,
-            onChanged: (v) => setState(() => _hasHeader = v),
+          Text(
+            '$_fileName (${_fileFormat.toUpperCase()}) · ${_rows.length} rows',
+            style: TextStyle(color: cs.onSurfaceVariant),
           ),
+          if (_sheets.length > 1) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _selectedSheetIndex,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Worksheet'),
+              items: [
+                for (var i = 0; i < _sheets.length; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text('${_sheets[i].name} (${_sheets[i].rows.length} rows)'),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) _selectSheet(v);
+              },
+            ),
+          ],
+          if (_rows.length > 1) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Table has a header row'),
+              value: _hasHeader,
+              onChanged: (v) => setState(() => _hasHeader = v),
+            ),
+          ],
+          if (_hasHeader && _rows.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: DropdownButtonFormField<int>(
+                initialValue: _headerRowIndex.clamp(0, (_rows.length - 1).clamp(0, 24)),
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Header starts on row'),
+                items: [
+                  for (var i = 0; i < _rows.length && i < 25; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        'Row ${i + 1}: ${_rows[i].where((c) => c.trim().isNotEmpty).take(3).join(' | ')}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      _headerRowIndex = v;
+                      final header = _rows[_headerRowIndex];
+                      _dateCol = guessColumn(header, const ['txn date', 'transaction date', 'value date', 'date']);
+                      _descCol = guessColumn(header, const ['narration', 'description', 'particulars', 'details', 'remarks', 'merchant', 'note'], exclude: {_dateCol});
+                      _debitCol = guessColumn(header, const ['withdrawal', 'debit', 'dr amount', 'paid out']);
+                      _creditCol = guessColumn(header, const ['deposit', 'credit', 'cr amount', 'paid in']);
+                      _amountCol = guessColumn(header, const ['amount', 'amt'], exclude: {_debitCol, _creditCol});
+                      _typeCol = guessColumn(header, const ['dr/cr', 'cr/dr', 'type'], exclude: {_dateCol, _descCol});
+                      _layout = (_debitCol >= 0 && _creditCol >= 0) ? AmountLayout.debitCredit : AmountLayout.signed;
+                      if (_dateCol < 0) _dateCol = 0;
+                      if (_descCol < 0) _descCol = _columnCount > 1 ? 1 : 0;
+                    });
+                  }
+                },
+              ),
+            ),
           const SizedBox(height: 4),
           colDropdown('Date column', _dateCol, (v) => _dateCol = v),
           Padding(
@@ -493,37 +705,40 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         final isIncome = r.kind == 'income';
         final dateText = r.date == null ? '—' : '${r.date!.day}/${r.date!.month}/${r.date!.year}';
         final catId = p.ruleCategoryId ?? (isIncome ? _incomeCat : _spendingCat);
-        final catText = catId == null ? '' : ' · ${catNames[catId] ?? 'Category'}${p.ruleCategoryId != null ? ' (rule)' : ''}';
+        final catText = catId == null ? '' : ' · ${catNames[catId] ?? 'Category'}${p.ruleCategoryId != null ? p.sourceLabel : ''}';
         return GestureDetector(
           onLongPress: r.isValid && r.kind != null ? () => _ruleFromRow(p) : null,
           child: CheckboxListTile(
-          key: ValueKey(r.line),
-          value: p.importable && p.include,
-          onChanged: p.importable ? (v) => setState(() => p.include = v ?? false) : null,
-          controlAffinity: ListTileControlAffinity.leading,
-          dense: true,
-          title: Text(
-            r.description.isEmpty ? '(no description)' : r.description,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            warnings.isEmpty
-                ? 'Line ${r.line} · $dateText$catText'
-                : 'Line ${r.line} · $dateText$catText · ${warnings.join(' · ')}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: warnings.isEmpty ? null : (r.isValid ? Colors.orange.shade800 : cs.error)),
-          ),
-          secondary: r.isValid
-              ? Text(
-                  '${isIncome ? '+' : '−'}${MoneyFormatter.formatCompact(Money(r.amountPaise))}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: isIncome ? Colors.green.shade700 : cs.onSurface,
-                  ),
-                )
-              : null,
+            key: ValueKey(r.line),
+            value: p.importable && p.include,
+            onChanged: p.importable ? (v) => setState(() => p.include = v ?? false) : null,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            title: Text(
+              r.description.isEmpty ? '(no description)' : r.description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              warnings.isEmpty
+                  ? 'Line ${r.line} · $dateText$catText'
+                  : 'Line ${r.line} · $dateText$catText · ${warnings.join(' · ')}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: warnings.isEmpty ? null : (r.isValid ? Colors.orange.shade800 : cs.error)),
+            ),
+            secondary: r.isValid
+                ? FittedAmount(
+                    maxWidth: 110,
+                    child: Text(
+                      '${isIncome ? '+' : '−'}${MoneyFormatter.formatCompact(Money(r.amountPaise))}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: isIncome ? Colors.green.shade700 : cs.onSurface,
+                      ),
+                    ),
+                  )
+                : null,
           ),
         );
       },
@@ -551,7 +766,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     if (preview == null) return;
     setState(() {
       for (final row in preview) {
-        row.applyRules(matcher);
+        row.applyRules(matcher, fallback: _fallback);
       }
     });
   }

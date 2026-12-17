@@ -187,6 +187,7 @@ class CsvMapping {
     required this.descriptionCol,
     required this.dateFormat,
     required this.layout,
+    this.headerRowIndex = 0,
     this.amountCol,
     this.debitCol,
     this.creditCol,
@@ -195,6 +196,7 @@ class CsvMapping {
   });
 
   final bool hasHeader;
+  final int headerRowIndex;
   final int dateCol;
   final int descriptionCol;
   final CsvDateFormat dateFormat;
@@ -245,11 +247,12 @@ String? _kindFromText(String t) {
 /// Maps parsed CSV rows to [MappedRow]s. Pure: safe to run in an isolate.
 List<MappedRow> mapRows(List<List<String>> rows, CsvMapping map) {
   final out = <MappedRow>[];
-  final start = map.hasHeader ? 1 : 0;
+  final start = map.headerRowIndex + (map.hasHeader ? 1 : 0);
   String cell(List<String> r, int? c) => (c == null || c < 0 || c >= r.length) ? '' : r[c].trim();
 
   for (var i = start; i < rows.length; i++) {
     final r = rows[i];
+    if (r.every((c) => c.trim().isEmpty)) continue;
     final errors = <String>[];
 
     final rawDate = cell(r, map.dateCol);
@@ -341,4 +344,36 @@ int guessColumn(List<String> header, List<String> keywords, {Set<int> exclude = 
     }
   }
   return -1;
+}
+
+/// Finds the most likely table header row in statements that have account summary
+/// or title lines above the transaction table. Returns 0 if unsure.
+int detectHeaderRowIndex(List<List<String>> rows) {
+  final limit = rows.length < 25 ? rows.length : 25;
+  var bestIdx = 0;
+  var bestScore = 0;
+  const headerKeywords = [
+    'date', 'txn date', 'transaction date', 'value date',
+    'narration', 'description', 'particulars', 'details', 'remarks',
+    'withdrawal', 'debit', 'deposit', 'credit', 'amount', 'amt', 'balance',
+  ];
+
+  for (var i = 0; i < limit; i++) {
+    final row = rows[i];
+    final nonEmpty = row.where((c) => c.trim().isNotEmpty).length;
+    if (nonEmpty < 2) continue;
+    var score = 0;
+    for (final cell in row) {
+      final lower = cell.trim().toLowerCase();
+      if (lower.isEmpty || lower.length > 40) continue;
+      if (headerKeywords.any((k) => lower == k || lower.contains(k))) {
+        score += 2;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  return bestScore >= 2 ? bestIdx : 0;
 }

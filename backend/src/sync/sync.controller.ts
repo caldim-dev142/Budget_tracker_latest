@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Body, UseGuards, Req, HttpException, InternalServerErrorException } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { SyncService } from './sync.service';
 import { SyncBatchDto } from './dto/sync-batch.dto';
@@ -67,9 +67,24 @@ export class SyncController {
         durationMs,
         errorName: err?.name,
         errorMessage: err?.message,
+        errorCode: err?.code,
+        errorMeta: err?.meta,
       });
 
-      throw err;
+      // Expected errors (400/401/403/409...) pass through unchanged.
+      if (err instanceof HttpException) throw err;
+
+      // Unexpected (usually database) errors used to surface as a bare
+      // "Internal server error". Return a short, safe error code instead so
+      // the app and support can see which kind of failure it was. No SQL,
+      // table names or user data are included.
+      const code = typeof err?.code === 'string' ? err.code : 'UNKNOWN';
+      throw new InternalServerErrorException({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: `Sync failed on the server (code ${code}). Your data is safe on your phone and will retry.`,
+        code,
+      });
     }
   }
 }

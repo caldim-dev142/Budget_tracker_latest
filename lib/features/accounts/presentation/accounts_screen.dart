@@ -67,7 +67,7 @@ class AccountsScreen extends ConsumerWidget {
         data: (accounts) {
           if (accounts.isEmpty) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -110,7 +110,7 @@ class AccountsScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
             );
           }
 
@@ -181,12 +181,19 @@ class AccountsScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      MoneyText(
-                        total,
-                        style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: cs.onSurface,
-                            ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: MoneyText(
+                            total,
+                            style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: cs.onSurface,
+                                ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -254,12 +261,14 @@ class AccountsScreen extends ConsumerWidget {
                               const SizedBox(width: 14),
 
                               // Name & metadata
-                              Expanded(
+                                Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       account.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                             fontWeight: FontWeight.w700,
                                             fontSize: 16,
@@ -290,16 +299,19 @@ class AccountsScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-
+                              const SizedBox(width: 8),
                               // Balance & Action menu
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  MoneyText(
-                                    Money(account.currentBalancePaise),
-                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                  FittedAmount(
+                                    maxWidth: 135,
+                                    child: MoneyText(
+                                      Money(account.currentBalancePaise),
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
                                   ),
                                   PopupMenuButton<String>(
                                     icon: Icon(Icons.more_vert_rounded, color: cs.onSurfaceVariant, size: 20),

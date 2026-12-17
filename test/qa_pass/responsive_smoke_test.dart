@@ -162,7 +162,17 @@ void main() {
         FlutterError.onError = (details) {
           final text = details.exceptionAsString();
           final first = text.split('\n').first;
-          final line = '$current: $first';
+          // Say WHERE the overflow is: the source line of the widget that
+          // caused it, or failing that the start of its creator chain.
+          var where = '';
+          try {
+            final extra = details.informationCollector?.call().map((n) => n.toString()).join(' ') ?? '';
+            final all = '$text $extra ${details.toDiagnosticsNode().toStringDeep()}';
+            final loc = RegExp(r'lib[\\/][A-Za-z0-9_\\/.-]+\.dart:\d+:\d+').firstMatch(all);
+            final creator = RegExp(r'creator: ([^\n]{0,160})').firstMatch(all);
+            where = loc != null ? ' @ ${loc.group(0)}' : (creator != null ? ' @ ${creator.group(1)}' : '');
+          } catch (_) {}
+          final line = '$current: $first$where';
           if (_isLayoutError(text)) {
             if (!layoutErrors.contains(line)) layoutErrors.add(line);
           } else if (!otherErrors.contains(line)) {

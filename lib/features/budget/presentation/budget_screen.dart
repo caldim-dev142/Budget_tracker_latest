@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/month_switcher.dart';
 import '../../../shared/widgets/budget_bar.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/pressable_scale.dart';
 import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../core/utils/money.dart';
@@ -60,49 +61,46 @@ class BudgetScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (_, innerBoxIsScrolled) => [
-            SliverAppBar(
-              title: const MonthSwitcher(),
-              floating: true,
-              forceElevated: innerBoxIsScrolled,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.content_copy_rounded),
-                  tooltip: 'Copy budget from another month',
-                  onPressed: () => openBudgetCopy(context, ref.read(selectedMonthProvider)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_circle_outline_rounded),
-                  tooltip: 'Add Category',
-                  onPressed: () => _showAddCategoryDialog(context, ref),
-                ),
-              ],
-              bottom: TabBar(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: const Color(0xFF00A887),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                labelColor: Colors.white,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                dividerColor: Colors.transparent,
-                tabs: const [
-                  Tab(text: 'Plan Budget'),
-                  Tab(text: 'Budget vs Actual'),
-                ],
-              ),
+        appBar: AppBar(
+          elevation: 0,
+          scrolledUnderElevation: 1,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: const MonthSwitcher(),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.content_copy_rounded),
+              tooltip: 'Copy budget from another month',
+              onPressed: () => openBudgetCopy(context, ref.read(selectedMonthProvider)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              tooltip: 'Add Category',
+              onPressed: () => _showAddCategoryDialog(context, ref),
             ),
           ],
-          body: const TabBarView(
-            children: [
-              _BudgetPlannerTab(),
-              _BudgetVsActualTab(),
+          bottom: TabBar(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: const Color(0xFF00A887),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            labelColor: Colors.white,
+            unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            dividerColor: Colors.transparent,
+            tabs: const [
+              Tab(text: 'Plan Budget'),
+              Tab(text: 'Budget vs Actual'),
             ],
           ),
+        ),
+        body: const TabBarView(
+          children: [
+            _BudgetPlannerTab(),
+            _BudgetVsActualTab(),
+          ],
         ),
       ),
     );
@@ -412,233 +410,308 @@ class _BudgetPlannerTabState extends ConsumerState<_BudgetPlannerTab> {
 
           final monthHasBudget = budgets.any((b) => b.amountPaise > 0);
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-            children: AppReveal.stagger([
-              if (!monthHasBudget) ...[
-                Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                    leading: Icon(Icons.content_copy_rounded, color: cs.primary),
-                    title: Text('${ym.toDisplayString()} has no budget yet',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Copy amounts from an earlier month and adjust them.'),
-                    trailing: FilledButton.tonal(
-                      onPressed: () => openBudgetCopy(context, ym),
-                      child: const Text('Copy'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              // Summary Header Card
-              Card(
-                color: cs.primaryContainer.withValues(alpha: 0.3),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
+          final isShortLandscape = MediaQuery.sizeOf(context).height < 520;
+          final headerControls = Padding(
+            padding: EdgeInsets.fromLTRB(isShortLandscape ? 0 : 16, 8, isShortLandscape ? 0 : 16, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                    if (!monthHasBudget) ...[
+                      Card(
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Icon(Icons.content_copy_rounded, color: cs.primary, size: 18),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${ym.toDisplayString()} has no budget yet',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      'Copy amounts from an earlier month.',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                onPressed: () => openBudgetCopy(context, ym),
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                ),
+                                child: const Text('Copy', style: TextStyle(fontSize: 12.5)),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Icon(Icons.account_balance_wallet_rounded, color: cs.primary, size: 24),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(height: 8),
+                    ],
+                    // Summary Header Card
+                    Card(
+                      margin: EdgeInsets.zero,
+                      color: cs.primaryContainer.withValues(alpha: 0.3),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(
                           children: [
-                            Text(
-                              'TOTAL PLANNED BUDGET',
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.onSurfaceVariant,
-                                    letterSpacing: 0.5,
-                                  ),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: cs.primary.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.account_balance_wallet_rounded, color: cs.primary, size: 20),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              MoneyFormatter.format(Money(totalPlannedBudget)),
-                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: cs.primary,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'TOTAL PLANNED BUDGET',
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onSurfaceVariant,
+                                          letterSpacing: 0.5,
+                                          fontSize: 10.5,
+                                        ),
                                   ),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      MoneyFormatter.format(Money(totalPlannedBudget)),
+                                      maxLines: 1,
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            color: cs.primary,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Search Bar + Integrated Filter Button
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (val) {
-                        setState(() {
-                          _searchQuery = val.trim().toLowerCase();
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Search categories or subcategories...',
-                        hintStyle: TextStyle(
-                          fontSize: 13,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                        ),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        suffixIcon: _searchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear_rounded, size: 18),
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() {
-                                    _searchQuery = '';
-                                  });
-                                },
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.25)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: cs.primary, width: 1.5),
-                        ),
-                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    tooltip: 'Filter categories',
-                    initialValue: kindFilter,
-                    onSelected: (val) {
-                      ref.read(_selectedKindFilterProvider.notifier).state = val;
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'all', child: Text('All Types')),
-                      PopupMenuItem(value: 'spending', child: Text('Expense')),
-                      PopupMenuItem(value: 'income', child: Text('Income')),
-                      PopupMenuItem(value: 'protection', child: Text('Protection')),
-                      PopupMenuItem(value: 'saving', child: Text('Saving')),
-                      PopupMenuItem(value: 'adjustment', child: Text('Adjustment')),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: kindFilter != 'all'
-                            ? cs.primary.withValues(alpha: 0.15)
-                            : cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: kindFilter != 'all'
-                              ? cs.primary.withValues(alpha: 0.5)
-                              : cs.outlineVariant.withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.filter_list_rounded,
-                        size: 20,
-                        color: kindFilter != 'all' ? cs.primary : cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
-              // Filter Chips Carousel
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _filterChip('all', 'All'),
-                    _filterChip('spending', 'Expense'),
-                    _filterChip('income', 'Income'),
-                    _filterChip('protection', 'Protection'),
-                    _filterChip('saving', 'Saving'),
-                    _filterChip('adjustment', 'Adjustment'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              if (displayGrouped.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                    // Search Bar + Integrated Filter Button
+                    Row(
                       children: [
-                        Icon(Icons.search_off_rounded,
-                            size: 56,
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No categories found',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: cs.onSurface,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          isSearching
-                              ? 'No categories match "$_searchQuery" under ${_kindLabel(kindFilter)}.'
-                              : 'No categories available under ${_kindLabel(kindFilter)}.',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                        ),
-                        if (isSearching || kindFilter != 'all') ...[
-                          const SizedBox(height: 16),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Reset Search & Filter'),
-                            onPressed: () {
-                              _searchCtrl.clear();
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (val) {
                               setState(() {
-                                _searchQuery = '';
+                                _searchQuery = val.trim().toLowerCase();
                               });
-                              ref.read(_selectedKindFilterProvider.notifier).state = 'all';
                             },
+                            decoration: InputDecoration(
+                              hintText: 'Search categories or subcategories...',
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                              ),
+                              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear_rounded, size: 18),
+                                      tooltip: 'Clear search',
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() {
+                                          _searchQuery = '';
+                                        });
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.25)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: cs.primary, width: 1.5),
+                              ),
+                            ),
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<String>(
+                          tooltip: 'Filter categories',
+                          initialValue: kindFilter,
+                          onSelected: (val) {
+                            ref.read(_selectedKindFilterProvider.notifier).state = val;
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'all', child: Text('All Types')),
+                            PopupMenuItem(value: 'spending', child: Text('Expense')),
+                            PopupMenuItem(value: 'income', child: Text('Income')),
+                            PopupMenuItem(value: 'protection', child: Text('Protection')),
+                            PopupMenuItem(value: 'saving', child: Text('Saving')),
+                            PopupMenuItem(value: 'adjustment', child: Text('Adjustment')),
+                          ],
+                          child: Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: kindFilter != 'all'
+                                  ? cs.primary.withValues(alpha: 0.15)
+                                  : cs.surfaceContainerHighest.withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: kindFilter != 'all'
+                                    ? cs.primary.withValues(alpha: 0.5)
+                                    : cs.outlineVariant.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.filter_list_rounded,
+                              size: 20,
+                              color: kindFilter != 'all' ? cs.primary : cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+
+                    // Filter Chips Carousel
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _filterChip('all', 'All'),
+                          _filterChip('spending', 'Expense'),
+                          _filterChip('income', 'Income'),
+                          _filterChip('protection', 'Protection'),
+                          _filterChip('saving', 'Saving'),
+                          _filterChip('adjustment', 'Adjustment'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+          final listChildren = AppReveal.stagger([
+            if (isShortLandscape) ...[
+              headerControls,
+              const SizedBox(height: 6),
+            ],
+            if (displayGrouped.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.search_off_rounded,
+                          size: 56,
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No categories found',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        isSearching
+                            ? 'No categories match "$_searchQuery" under ${_kindLabel(kindFilter)}.'
+                            : 'No categories available under ${_kindLabel(kindFilter)}.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                      ),
+                      if (isSearching || kindFilter != 'all') ...[
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Reset Search & Filter'),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                            ref.read(_selectedKindFilterProvider.notifier).state = 'all';
+                          },
+                        ),
+                      ],
+                    ],
                   ),
-                )
-              else
-                ...displayGrouped.entries.map((entry) {
-                  return _BudgetGroupCard(
-                    groupName: entry.key,
-                    categories: entry.value,
-                    budgetMap: budgetMap,
-                    ym: ym,
-                    isSearching: isSearching,
-                  );
-                }),
-            ], stepMs: 45),
+                ),
+              )
+            else
+              ...displayGrouped.entries.map((entry) {
+                return _BudgetGroupCard(
+                  groupName: entry.key,
+                  categories: entry.value,
+                  budgetMap: budgetMap,
+                  ym: ym,
+                  isSearching: isSearching,
+                );
+              }),
+          ], stepMs: 45);
+
+          if (isShortLandscape) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+              children: listChildren,
+            );
+          }
+
+          return Column(
+            children: [
+              // Pinned header section in portrait: Copy notice, Total Planned Budget, Search, Filter chips.
+              // Capped at half the screen and scrollable, so on a small phone or
+              // with big text it can never push the list off the screen.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                child: SingleChildScrollView(child: headerControls),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                  children: listChildren,
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -719,16 +792,15 @@ class _BudgetGroupCard extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  MoneyFormatter.format(Money(totalBudget)),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: totalBudget > 0 ? cs.primary : cs.onSurfaceVariant,
-                      ),
-                ),
+            FittedAmount(
+              maxWidth: 120,
+              child: Text(
+                MoneyFormatter.format(Money(totalBudget)),
+                maxLines: 1,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: totalBudget > 0 ? cs.primary : cs.onSurfaceVariant,
+                    ),
               ),
             ),
             PopupMenuButton<String>(
@@ -808,12 +880,16 @@ class _BudgetGroupCard extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        MoneyFormatter.formatCompact(Money(catBudget)),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: catBudget > 0 ? cs.primary : cs.onSurfaceVariant,
-                            ),
+                      FittedAmount(
+                        maxWidth: 110,
+                        child: Text(
+                          MoneyFormatter.formatCompact(Money(catBudget)),
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: catBudget > 0 ? cs.primary : cs.onSurfaceVariant,
+                              ),
+                        ),
                       ),
                       const SizedBox(width: 4),
                       PopupMenuButton<String>(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_feedback.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../core/utils/money.dart';
 import 'balance_sheet.dart';
 import '../../core/theme/app_reveal.dart';
@@ -44,12 +45,20 @@ class NetWorthScreen extends ConsumerWidget {
                     Text('NET WORTH',
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: cs.onSurfaceVariant)),
                     const SizedBox(height: 4),
-                    Text(
-                      MoneyFormatter.format(Money(net)),
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        color: net < 0 ? cs.error : cs.onSurface,
+                    SizedBox(
+                      width: double.infinity,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          MoneyFormatter.format(Money(net)),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: net < 0 ? cs.error : cs.onSurface,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -111,9 +120,17 @@ class _Metric extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        Text(MoneyFormatter.formatCompact(Money(paise)),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        SizedBox(
+          width: double.infinity,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(MoneyFormatter.formatCompact(Money(paise)),
+                maxLines: 1,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+          ),
+        ),
       ],
     );
   }
@@ -155,9 +172,14 @@ class _Section extends StatelessWidget {
                   child: Text(title.toUpperCase(),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: cs.onSurfaceVariant)),
                 ),
-                Text(
-                  '${liability ? '−' : ''}${MoneyFormatter.formatCompact(Money(totalPaise))}',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: liability ? cs.error : Colors.green.shade700),
+                const SizedBox(width: 8),
+                FittedAmount(
+                  maxWidth: 140,
+                  child: Text(
+                    '${liability ? '−' : ''}${MoneyFormatter.formatCompact(Money(totalPaise))}',
+                    maxLines: 1,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: liability ? cs.error : Colors.green.shade700),
+                  ),
                 ),
               ],
             ),
@@ -182,8 +204,13 @@ class _Section extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(MoneyFormatter.formatCompact(Money(i.amountPaise)),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    FittedAmount(
+                      maxWidth: 130,
+                      child: Text(MoneyFormatter.formatCompact(Money(i.amountPaise)),
+                          maxLines: 1,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
                   ],
                 ),
               ),

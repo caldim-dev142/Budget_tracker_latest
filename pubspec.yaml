@@ -1,4 +1,4 @@
-﻿name: budget_tracker
+name: budget_tracker
 description: A personal/family budget tracker — Flutter app with NestJS backend.
 publish_to: 'none'
 version: 1.0.9+11
@@ -63,8 +63,10 @@ dependencies:
   collection: ^1.18.0
   rxdart: ^0.27.7
  
-  # Tier 1: CSV import, reminders, receipts
+  # Tier 1: CSV / Excel import, reminders, receipts
   file_picker: ^10.1.0
+  archive: ^4.0.9
+  xml: ^6.6.1
   flutter_local_notifications: ^19.0.0
   timezone: ^0.10.0
   flutter_timezone: ^4.0.0
@@ -74,8 +76,12 @@ dependencies:
   firebase_crashlytics: ^4.1.0
   share_plus: ^12.0.2
 
+  # Bank-statement PDF import (reads text on the phone, nothing uploaded)
+  pdfrx: ^2.0.0
+
   # Tier 3: PDF monthly report
   pdf: ^3.11.1
+  video_player: ^2.14.1
  
 dependency_overrides:
   # image 4.11.0 (pulled in by pdf) does not compile with archive 4.0.x
@@ -108,6 +114,7 @@ flutter:
   assets:
     - assets/icon/
     - assets/fonts/
+    - assets/calbudget.mp4
   fonts:
     - family: PlusJakartaSans
       fonts:

@@ -210,6 +210,11 @@ export class EntriesService {
         if (!ENTRY_KINDS.includes(dto.kind)) {
           throw new BadRequestException(`Invalid entry kind "${dto.kind}".`);
         }
+        // An empty categoryId used to slip past validation and crash the whole
+        // request with a foreign-key error (HTTP 500). Reject just this entry.
+        if (!categoryId || !String(dto.categoryId ?? '').trim()) {
+          throw new BadRequestException('categoryId is required.');
+        }
         const amountPaise = Number(dto.amountPaise);
         if (!Number.isSafeInteger(amountPaise)) {
           throw new BadRequestException('amountPaise must be an integer number of paise.');

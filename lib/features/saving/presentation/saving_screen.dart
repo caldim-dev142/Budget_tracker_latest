@@ -62,7 +62,7 @@ class SavingScreen extends ConsumerWidget {
         data: (goals) {
           if (goals.isEmpty) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -105,7 +105,7 @@ class SavingScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
             );
           }
 
@@ -653,17 +653,23 @@ class _GoalCard extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           goal.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                         ),
                       ),
-                      MoneyText(
-                        monthly,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: cs.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      const SizedBox(width: 8),
+                      FittedAmount(
+                        maxWidth: 110,
+                        child: MoneyText(
+                          monthly,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
                       ),
                       Text(
                         '/mo',
