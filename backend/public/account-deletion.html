@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account Deletion — CalBudget</title>
+  <style>
+    :root {
+      --primary: #0E7C7B;
+      --primary-dark: #095251;
+      --text-main: #1F2937;
+      --text-muted: #4B5563;
+      --bg: #F9FAFB;
+      --card-bg: #FFFFFF;
+      --border: #E5E7EB;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.7;
+      color: var(--text-main);
+      background-color: var(--bg);
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      padding: 48px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+
+    .header {
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--primary);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .effective-date {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 36px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    p {
+      margin-bottom: 16px;
+      color: var(--text-muted);
+    }
+
+    ul, ol {
+      margin-left: 24px;
+      margin-bottom: 20px;
+      color: var(--text-muted);
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    strong {
+      color: var(--text-main);
+    }
+
+    .highlight-box {
+      background-color: rgba(14, 124, 123, 0.08);
+      border-left: 4px solid var(--primary);
+      padding: 16px 20px;
+      border-radius: 0 8px 8px 0;
+      margin: 24px 0;
+    }
+
+    .highlight-box p {
+      margin-bottom: 0;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--primary-dark);
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      margin-top: 48px;
+      padding-top: 24px;
+      text-align: center;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 16px 8px;
+      }
+      .container {
+        padding: 24px 20px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="header">
+      <div class="brand">💰 CalBudget</div>
+      <h1>Account &amp; Data Deletion</h1>
+      <div class="effective-date">Caldim Products • Last updated: December 5, 2026</div>
+    </div>
+
+    <div class="highlight-box">
+      <p><strong>Summary:</strong> You can permanently delete your CalBudget account and cloud-synced data directly inside the app or by sending a deletion request email from your registered address.</p>
+    </div>
+
+    <h2>1. In-App Account Deletion</h2>
+    <p>If you have the CalBudget app installed and are signed in, you can delete your account immediately:</p>
+    <ol>
+      <li>Open <strong>CalBudget</strong> on your mobile device.</li>
+      <li>Navigate to <strong>Settings &rarr; Account Actions &rarr; Delete Account</strong>.</li>
+      <li>Confirm the permanent deletion prompt.</li>
+    </ol>
+
+    <h2>2. Web / Email Deletion Request</h2>
+    <p>If you no longer have access to the app, you can request account deletion via email:</p>
+    <ul>
+      <li>Send an email from your <strong>registered email address</strong> to <a href="mailto:support@caldimproducts.com?subject=CalBudget%20Account%20Deletion%20Request">support@caldimproducts.com</a>.</li>
+      <li>Use the subject line: <strong>CalBudget Account Deletion Request</strong>.</li>
+      <li>We will verify your ownership of the registered email address and permanently process the deletion.</li>
+    </ul>
+
+    <h2>3. What Data Is Deleted</h2>
+    <p>Upon account deletion, the following data is permanently removed from our servers:</p>
+    <ul>
+      <li><strong>Credentials:</strong> Authentication credentials and password hashes.</li>
+      <li><strong>Session Tokens:</strong> Active access and refresh tokens.</li>
+      <li><strong>Profile:</strong> Your user account profile, name, email address, and user identifier.</li>
+      <li><strong>Synced Financial Records:</strong> Incomes, expenses, categories, budgets, planned bills, credit card records, sinking funds, saving goals, and associated cloud-synced entries.</li>
+    </ul>
+
+    <h2>4. Data Stored Only on Your Device</h2>
+    <p>CalBudget is built with an offline-first local database. Any data stored only on your mobile device (including local database records and receipt images) is not removed from your device remotely—it is removed when you <strong>uninstall the app</strong> or <strong>clear the app's data</strong> in your device settings.</p>
+
+    <div class="footer">
+      &copy; 2026 Caldim Products. All rights reserved. • <a href="https://caldimproducts.com/Budgettracker_new/privacy">Privacy Policy</a>
+    </div>
+  </div>
+
+</body>
+</html>
