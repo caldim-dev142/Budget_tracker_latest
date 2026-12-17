@@ -79,10 +79,17 @@ class NetWorthScreen extends ConsumerWidget {
                 empty: 'No unpaid bills',
                 liability: true,
               ),
+              _Section(
+                title: 'Loans',
+                totalPaise: sheet.loansPaise,
+                items: sheet.loans,
+                empty: 'No active loans',
+                liability: true,
+              ),
               const SizedBox(height: 12),
               Text(
-                'Uses the same figures as the Dashboard. Inactive accounts and cards, returned money and paid bills '
-                'are not included. Saving goals and investments are not counted here.',
+                'Uses the same figures as the Dashboard, plus the principal still owed on your active loans. '
+                'Inactive accounts and cards, returned money and paid bills are not included. Saving goals and investments are not counted here.',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
             ]),

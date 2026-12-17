@@ -15,6 +15,7 @@ import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../household/household_role.dart';
+import '../../transactions/providers/transactions_providers.dart';
 import 'reconcile_sheet.dart';
 
 const _uuid = Uuid();
@@ -737,6 +738,7 @@ class AccountsScreen extends ConsumerWidget {
                                       style: TextStyle(color: isIncome ? Colors.green : Colors.red, fontWeight: FontWeight.w700),
                                     ),
                                     IconButton(
+                                      tooltip: 'Edit transaction',
                                       icon: const Icon(Icons.edit_outlined, size: 18),
                                       onPressed: () {
                                         Navigator.pop(ctx);
@@ -744,6 +746,7 @@ class AccountsScreen extends ConsumerWidget {
                                       },
                                     ),
                                     IconButton(
+                                      tooltip: 'Delete transaction',
                                       icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
                                       onPressed: () async {
                                         final confirmed = await AppFeedback.showConfirmDialog(
@@ -754,9 +757,7 @@ class AccountsScreen extends ConsumerWidget {
                                           isDestructive: true,
                                         );
                                         if (confirmed == true) {
-                                          final db = ref.read(appDatabaseProvider);
-                                          await db.entryDao.softDelete(t.id);
-                                          ref.read(syncServiceProvider).triggerSync();
+                                          await deleteEntryWithEffects(ref, t.id);
                                           if (ctx.mounted) Navigator.pop(ctx);
                                           if (context.mounted) {
                                             AppFeedback.showSuccess(context, 'Transaction deleted.');
@@ -807,7 +808,9 @@ final _activeAccountsProvider = StreamProvider<List<AccountsTableData>>((ref) {
 
 final _accountEntriesProvider = StreamProvider.family<List<EntriesTableData>, String>((ref, accountId) {
   final db = ref.watch(appDatabaseProvider);
-  return (db.select(db.entriesTable)..where((e) => e.accountId.equals(accountId))).watch();
+  return (db.select(db.entriesTable)
+        ..where((e) => e.accountId.equals(accountId) & e.deletedAt.isNull()))
+      .watch();
 });
 
 final _receivablesProvider = StreamProvider<List<ReceivablesTableData>>((ref) {

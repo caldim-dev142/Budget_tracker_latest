@@ -1,5 +1,8 @@
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import '../../core/utils/money.dart';
 import '../../data/local/database.dart';
 import '../auth/providers/auth_providers.dart';
 
@@ -22,12 +25,16 @@ class BalanceSheet {
     required this.receivables,
     required this.cards,
     required this.payables,
+    this.loans = const [],
   });
 
   final List<BalanceSheetItem> accounts;
   final List<BalanceSheetItem> receivables;
   final List<BalanceSheetItem> cards;
   final List<BalanceSheetItem> payables;
+
+  /// Active loans: principal still owed.
+  final List<BalanceSheetItem> loans;
 
   static int _sum(List<BalanceSheetItem> l) => l.fold<int>(0, (s, i) => s + i.amountPaise);
 
@@ -43,8 +50,11 @@ class BalanceSheet {
   /// = Dashboard "To be paid".
   int get payablesPaise => _sum(payables);
 
+  /// Principal still owed on active loans (not shown on the Dashboard).
+  int get loansPaise => _sum(loans);
+
   int get assetsPaise => accountsPaise + receivablesPaise;
-  int get liabilitiesPaise => cardsPaise + payablesPaise;
+  int get liabilitiesPaise => cardsPaise + payablesPaise + loansPaise;
   int get netWorthPaise => assetsPaise - liabilitiesPaise;
 }
 
@@ -62,6 +72,13 @@ Future<BalanceSheet> loadBalanceSheet(AppDatabase db, String householdId) async 
   final receivables = await (db.select(db.receivablesTable)..where((r) => r.householdId.equals(householdId))).get();
   final bills = await (db.select(db.plannedBillsTable)..where((b) => b.householdId.equals(householdId))).get();
 
+  final loans = await (db.select(db.loansTable)
+        ..where((l) =>
+            l.householdId.equals(householdId) &
+            l.isActive.equals(true) &
+            l.deletedAt.isNull()))
+      .get();
+
   String? due(DateTime? d) {
     if (d == null) return null;
     final l = d.toLocal();
@@ -78,6 +95,11 @@ Future<BalanceSheet> loadBalanceSheet(AppDatabase db, String householdId) async 
       for (final r in receivables)
         if (r.status == 'open')
           BalanceSheetItem(id: r.id, name: r.personName, amountPaise: r.amountPaise, detail: due(r.dueDate)),
+    ],
+    loans: [
+      for (final l in loans)
+        if (l.outstandingPaise > 0)
+          BalanceSheetItem(id: l.id, name: l.name, amountPaise: l.outstandingPaise, detail: 'EMI ${MoneyFormatter.format(Money(l.emiPaise))} / month'),
     ],
     payables: [
       for (final b in bills)
@@ -98,6 +120,7 @@ final balanceSheetProvider = StreamProvider.autoDispose<BalanceSheet>((ref) {
       db.cardTransactionsTable,
       db.receivablesTable,
       db.plannedBillsTable,
+      db.loansTable,
       db.entriesTable,
     },
   ).watch().asyncMap((_) => loadBalanceSheet(db, householdId));

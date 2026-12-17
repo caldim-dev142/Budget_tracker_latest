@@ -1518,8 +1518,9 @@ class _BudgetVsActualTab extends ConsumerWidget {
                                 ),
                               ),
                               IconButton(
+                                tooltip: 'Edit entry',
                                 padding: const EdgeInsets.all(4),
-                                constraints: const BoxConstraints(),
+                                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                                 icon: const Icon(Icons.edit_outlined, size: 18),
                                 onPressed: () {
                                   Navigator.pop(ctx);
@@ -1527,8 +1528,9 @@ class _BudgetVsActualTab extends ConsumerWidget {
                                 },
                               ),
                               IconButton(
+                                tooltip: 'Delete entry',
                                 padding: const EdgeInsets.all(4),
-                                constraints: const BoxConstraints(),
+                                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                                 icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
                                 onPressed: () async {
                                   final confirm = await AppFeedback.showConfirmDialog(
@@ -1539,9 +1541,7 @@ class _BudgetVsActualTab extends ConsumerWidget {
                                     isDestructive: true,
                                   );
                                   if (confirm == true) {
-                                    final db = ref.read(appDatabaseProvider);
-                                    await db.entryDao.softDelete(entry.id);
-                                    ref.read(syncServiceProvider).triggerSync();
+                                    await deleteEntryWithEffects(ref, entry.id);
                                     if (ctx.mounted) Navigator.pop(ctx);
                                     if (context.mounted) {
                                       AppFeedback.showSuccess(context, 'Expense entry deleted.');

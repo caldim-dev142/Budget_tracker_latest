@@ -173,7 +173,10 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
               } catch (e) {
                 return handler.next(error);
               }
-            } else {
+            } else if (_refreshRejected) {
+              // Only a definite "no" from the server ends the session. A
+              // timeout or lost connection must not log the user out; the
+              // request just fails and the next sync retries it.
               await _handleSessionExpired();
             }
           }
@@ -186,12 +189,25 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
 
   Dio get dio => _dio;
 
-  bool _isRefreshing = false;
+  Future<bool>? _refreshInFlight;
+
+  /// True when the last refresh was definitively refused (or impossible), as
+  /// opposed to failing because of the network.
+  bool _refreshRejected = false;
 
   /// Automatically rotates the JWT access token using the stored refresh token.
-  Future<bool> _attemptTokenRefresh() async {
-    if (_isRefreshing) return false;
-    _isRefreshing = true;
+  ///
+  /// All callers share ONE refresh. Previously a second request that got a 401
+  /// while a refresh was running was told "failed" and logged the user out,
+  /// and two refreshes with the same token look like token reuse to the server.
+  Future<bool> _attemptTokenRefresh() {
+    return _refreshInFlight ??= _doRefresh().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
+
+  Future<bool> _doRefresh() async {
+    _refreshRejected = false;
     try {
       final serverUrl = _ref.read(serverUrlProvider);
       final refreshToken = await SecureStore.readRefreshToken();
@@ -199,6 +215,7 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
       final userId = await SecureStore.read('auth_user_id');
 
       if (serverUrl.isEmpty || refreshToken == null || family == null || userId == null) {
+        _refreshRejected = serverUrl.isNotEmpty;
         return false;
       }
 
@@ -243,9 +260,11 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
       return false;
     } catch (e) {
       debugPrint('Token refresh failed: $e');
+      if (e is DioException) {
+        final code = e.response?.statusCode;
+        _refreshRejected = code == 401 || code == 403;
+      }
       return false;
-    } finally {
-      _isRefreshing = false;
     }
   }
 

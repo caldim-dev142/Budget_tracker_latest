@@ -36,6 +36,8 @@ dependencies:
   # Network
   dio: ^5.5.0+1
   connectivity_plus: ^6.0.3
+  # Reads the real app version/build for Settings > App Version.
+  package_info_plus: ^8.0.2
  
   # Serialisation / code-gen
   freezed_annotation: ^2.4.4

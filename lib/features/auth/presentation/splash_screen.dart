@@ -86,7 +86,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               ),
               const SizedBox(height: 24),
               Text(
-                'Budget Tracker',
+                'CalBudget',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: cs.onSurface,
                     ),

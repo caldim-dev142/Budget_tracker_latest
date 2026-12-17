@@ -72,6 +72,24 @@ Future<String> saveLoan(
     emiPaise: emiPaise,
   );
   if (problem != null) throw LoanValidationException(problem);
+  if (id == null) {
+    // Creating a loan twice (double tap on "Add loan" opening two sheets, or the
+    // same save arriving twice) must not make a second identical loan: it would
+    // count the EMI twice in the planner and the cash-flow forecast.
+    final sameName = name.trim().toLowerCase();
+    final existing = await (db.select(db.loansTable)
+          ..where((l) =>
+              l.householdId.equals(householdId) &
+              l.deletedAt.isNull() &
+              l.isActive.equals(true) &
+              l.outstandingPaise.equals(outstandingPaise) &
+              l.annualRateBps.equals(annualRateBps) &
+              l.emiPaise.equals(emiPaise)))
+        .get();
+    for (final l in existing) {
+      if (l.name.trim().toLowerCase() == sameName) return l.id;
+    }
+  }
   final loanId = id ?? _uuid.v4();
   await db.into(db.loansTable).insertOnConflictUpdate(LoansTableCompanion.insert(
         id: loanId,

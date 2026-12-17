@@ -1,5 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/sync_service.dart';
@@ -31,19 +32,21 @@ class OfflineBanner extends ConsumerWidget {
 
     final isOffline = ref.watch(isOnlineProvider).valueOrNull == false;
     final health = ref.watch(syncHealthProvider);
+    final stuck = ref.watch(stuckSyncCountProvider).valueOrNull ?? 0;
+    final rejections = ref.watch(syncRejectionsProvider);
 
-    // IMPORTANT: this banner used to read radio connectivity ONLY, and said
-    // "Local data will sync automatically" — reassuring wording that stayed on
-    // screen even when every sync had been failing for weeks. Connectivity is
-    // not the same thing as "your data reached the server", so sync health now
-    // takes priority over the offline state.
     _BannerSpec? spec;
     if (health == SyncHealth.stale) {
-      // Highest priority: un-backed-up data outranks a mere connectivity blip.
+      // Surface the exact rejection reason or stuck-item prompt so errors are never silent.
+      final bannerText = rejections.isNotEmpty
+          ? 'Not backed up • ${rejections.first.reason}'
+          : stuck > 0
+              ? 'Not backed up • $stuck change(s) failed sync (open Settings > Force Sync)'
+              : 'Not backed up • Your data is only on this phone';
       spec = _BannerSpec(
         color: Colors.red.shade700,
         icon: Icons.warning_amber_rounded,
-        text: 'Not backed up • Your data is only on this phone',
+        text: bannerText,
       );
     } else if (isOffline) {
       spec = _BannerSpec(
@@ -67,7 +70,15 @@ class OfflineBanner extends ConsumerWidget {
             duration: const Duration(milliseconds: 300),
             crossFadeState:
                 spec != null ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-            firstChild: Container(
+            // The banner sits above the app's Navigator, so it has no Material
+            // ancestor: without this the text gets Flutter's yellow double
+            // underline. The light status-bar icons stay readable on the
+            // coloured strip even in the light theme.
+            firstChild: Material(
+              type: MaterialType.transparency,
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: Container(
               width: double.infinity,
               color: spec?.color ?? Colors.transparent,
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
@@ -88,12 +99,15 @@ class OfflineBanner extends ConsumerWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.2,
+                          decoration: TextDecoration.none,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
+            ),
+            ),
             ),
             secondChild: const SizedBox.shrink(),
           ),

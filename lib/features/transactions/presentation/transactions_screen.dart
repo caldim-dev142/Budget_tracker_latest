@@ -62,6 +62,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     )
                   : const MonthSwitcher(),
               floating: true,
+              // While searching, keep the search box and its Clear button on
+              // screen. A floating-only bar scrolled away when the keyboard
+              // closed and resized the list, hiding the controls.
+              pinned: showSearch,
               forceElevated: innerBoxIsScrolled,
               actions: [
                 IconButton(
@@ -411,9 +415,7 @@ class _EntryTile extends ConsumerWidget {
       },
       onDismissed: (_) async {
         try {
-          final db = ref.read(appDatabaseProvider);
-          await db.entryDao.softDelete(entry.id);
-          ref.read(syncServiceProvider).triggerSync();
+          await deleteEntryWithEffects(ref, entry.id);
           if (context.mounted) {
             AppFeedback.showSuccess(context, 'Entry deleted.');
           }
@@ -560,7 +562,23 @@ class _NoAccountBannerState extends ConsumerState<_NoAccountBanner> {
     final accounts = await ref.read(activeAccountsProvider.future);
     if (!mounted) return;
     if (accounts.isEmpty) {
-      AppFeedback.showWarning(context, 'Add a bank or cash account first (More → Accounts).');
+      // A new user has no account to pick yet. A short-lived message gave them
+      // nothing to tap, so offer the next step directly.
+      final goAdd = await showDialog<bool>(
+        context: context,
+        builder: (dCtx) => AlertDialog(
+          title: const Text('Add a bank or cash account first'),
+          content: const Text(
+            'Transactions can only be linked to an account that exists. '
+            'Add your bank or cash account, then come back and tap Assign.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Add account')),
+          ],
+        ),
+      );
+      if (goAdd == true && mounted) context.push('/more/accounts');
       return;
     }
     final n = widget.entries.length;

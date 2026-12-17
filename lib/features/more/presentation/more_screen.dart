@@ -124,6 +124,13 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         path: '/more/cash-flow-forecast',
       ),
       _MoreItem(
+        title: 'App guide',
+        subtitle: 'A one-minute tour of how CalBudget works',
+        icon: Icons.menu_book_rounded,
+        color: Colors.teal.shade500,
+        path: '/guide',
+      ),
+      _MoreItem(
         title: 'Ask CalBudget',
         subtitle: 'Ask questions about your own numbers',
         icon: Icons.auto_awesome_rounded,

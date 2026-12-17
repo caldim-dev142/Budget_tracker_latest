@@ -90,6 +90,27 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     _loadRealData();
   }
 
+  /// Same pool the Dashboard uses for Reserves.
+  Future<int> _livePoolReservesPaise(AppDatabase db, String householdId) async {
+    final cards = await db.cardDao.watchActiveCards(householdId: householdId).first;
+    int cc = 0;
+    for (final card in cards) {
+      final txns = await (db.select(db.cardTransactionsTable)..where((t) => t.cardId.equals(card.id))).get();
+      cc += card.previousOutstandingPaise + txns.fold<int>(0, (s, t) => s + t.amountPaise);
+    }
+    final recs = await (db.select(db.receivablesTable)..where((r) => r.householdId.equals(householdId))).get();
+    int awaited = 0;
+    for (final r in recs) {
+      if (r.status == 'open') awaited += r.amountPaise;
+    }
+    final funds = await db.fundDao.getAllActive(householdId: householdId);
+    int fundRes = 0;
+    for (final f in funds) {
+      fundRes += f.openingReservePaise;
+    }
+    return fundRes + cc - awaited;
+  }
+
   Future<void> _loadRealData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
@@ -369,10 +390,24 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 s.householdId.equals(householdId) &
                 s.status.equals('closed')))
           .get();
+      final openMonthSaving = <String, double>{};
+      for (final ym in trajectoryMonths) {
+        if (trajectorySnaps.any((s) => s.yearMonth == ym)) continue;
+        final monthEntries = await db.entryDao.getMonth(ym, householdId: householdId);
+        openMonthSaving[ym] = monthEntries
+            .where((e) => e.kind == 'saving')
+            .fold<double>(0.0, (s, e) => s + e.amountPaise / 100.0);
+      }
       double cumulativeSaving = 0;
       _savingsTrajectory = trajectoryMonths.map((ym) {
         final snap = trajectorySnaps.where((s) => s.yearMonth == ym).firstOrNull;
-        if (snap != null) cumulativeSaving += snap.savingPaise / 100.0;
+        if (snap != null) {
+          cumulativeSaving += snap.savingPaise / 100.0;
+        } else {
+          // Month not closed yet: use its real saving entries so the current
+          // month's savings show up instead of a flat line.
+          cumulativeSaving += openMonthSaving[ym] ?? 0.0;
+        }
         return cumulativeSaving;
       }).toList();
       // Update trajectory month labels for the chart
@@ -389,8 +424,15 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
       double yearlyTotalInc = 0;
       double yearlyTotalExp = 0;
       double yearlyTotalProt = 0;
+      double yearlyTotalSav = 0;
       double yearlyTotalAdj = 0;
       double yearlyTotalRes = 0;
+      // The Dashboard shows reserves as a live pool (fund reserves + card
+      // outstanding - money awaited back). The report only read reserve_lines,
+      // so an open month showed 0. Use the same pool for the current open month.
+      final nowDt = DateTime.now();
+      final currentYm = '${nowDt.year}-${nowDt.month.toString().padLeft(2, '0')}';
+      final livePoolRes = (await _livePoolReservesPaise(db, householdId)) / 100.0;
       const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       for (int i = 0; i < 12; i++) {
         final ymVal = '${_selectedMonth.year}-${(i + 1).toString().padLeft(2, '0')}';
@@ -438,8 +480,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                     r.householdId.equals(householdId) & r.yearMonth.equals(ymVal)))
               .get();
           mRes = reserveLines.fold(0.0, (s, r) => s + r.amountPaise / 100.0);
+          if (mRes == 0 && ymVal == currentYm && livePoolRes > 0) {
+            mRes = livePoolRes;
+          }
         }
 
+        yearlyTotalSav += mSav;
         yearlyTotalInc += mInc;
         yearlyTotalExp += mExp;
         yearlyTotalProt += mProt;
@@ -459,7 +505,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
       }
       _yearlyTotalIncome = yearlyTotalInc;
       _yearlyTotalSpending = yearlyTotalExp;
-      _yearlyTotalSavings = yearlyTotalInc - yearlyTotalExp;
+      // Real saving entries, the same figure the monthly rows add up to.
+      _yearlyTotalSavings = yearlyTotalSav;
       _yearlyTotalProtection = yearlyTotalProt;
       _yearlyTotalAdjustments = yearlyTotalAdj;
       _yearlyTotalReserves = yearlyTotalRes;
@@ -485,7 +532,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
       _protectionActualAmt = 0.0;
       _cashFlowIn = List.filled(6, 0.0);
       _cashFlowOut = List.filled(6, 0.0);
-      _cashFlowMonthLabels = List.filled(6, '');
+      _cashFlowMonthLabels = List.filled(8, '');
       _totalInflow = 0.0;
       _totalOutflow = 0.0;
       _goalsList = [];
@@ -1040,6 +1087,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       LineChartBarData(
                         spots: List.generate(_trendsIncome.length, (i) => FlSpot(i.toDouble(), _trendsIncome[i])),
                         isCurved: true,
+                        preventCurveOverShooting: true,
                         color: const Color(0xFF00A887),
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
@@ -1052,6 +1100,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       LineChartBarData(
                         spots: List.generate(_trendsSpending.length, (i) => FlSpot(i.toDouble(), _trendsSpending[i])),
                         isCurved: true,
+                        preventCurveOverShooting: true,
                         color: const Color(0xFF8B5CF6),
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
@@ -1084,8 +1133,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 dotColor: const Color(0xFF00A887),
                 title: 'Avg Inflow',
                 amountStr: '₹${_avgIncome.toStringAsFixed(0)}',
-                badgeStr: '+5.4%',
-                isPositive: true,
+                badgeStr: _pctLabel(_halfOverHalfChange(_trendsIncome)),
+                isPositive: (_halfOverHalfChange(_trendsIncome) ?? 0) >= 0,
               ),
             ),
             const SizedBox(width: 12),
@@ -1094,8 +1143,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 dotColor: const Color(0xFF8B5CF6),
                 title: 'Avg Outflow',
                 amountStr: '₹${_avgSpending.toStringAsFixed(0)}',
-                badgeStr: '-1.2%',
-                isPositive: true,
+                badgeStr: _pctLabel(_halfOverHalfChange(_trendsSpending)),
+                // Spending going down is the good direction.
+                isPositive: (_halfOverHalfChange(_trendsSpending) ?? 0) <= 0,
               ),
             ),
           ],
@@ -2093,7 +2143,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
               ),
               borderData: FlBorderData(show: false),
-              barGroups: List.generate(6, (index) {
+              barGroups: List.generate(_cashFlowIn.length, (index) {
                 return BarChartGroupData(
                   x: index,
                   barRods: [
@@ -2213,6 +2263,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       LineChartBarData(
                         spots: List.generate(_savingsTrajectory.length, (i) => FlSpot(i.toDouble(), _savingsTrajectory[i])),
                         isCurved: true,
+                        preventCurveOverShooting: true,
                         color: const Color(0xFF00A887),
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
@@ -2232,7 +2283,11 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Sinking Funds & Savings Goals', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Expanded(
+              child: Text('Sinking Funds & Savings Goals',
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            ),
             if (_totalGoalTarget > 0)
               Text(
                 'Total: ₹${_totalGoalSaved.toStringAsFixed(0)} / ₹${_totalGoalTarget.toStringAsFixed(0)}',
@@ -2661,6 +2716,23 @@ class _DotLegendItem extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Percentage change of the later half of a monthly series against the
+/// earlier half (average of each). Null when there is nothing to compare.
+double? _halfOverHalfChange(List<double> v) {
+  if (v.length < 2) return null;
+  final mid = v.length ~/ 2;
+  double avg(List<double> l) => l.fold<double>(0, (s, x) => s + x) / l.length;
+  final earlier = avg(v.sublist(0, mid));
+  final later = avg(v.sublist(v.length - mid));
+  if (earlier == 0) return null;
+  return (later - earlier) / earlier * 100;
+}
+
+String _pctLabel(double? p) {
+  if (p == null) return '—';
+  return '${p >= 0 ? '+' : '-'}${p.abs().toStringAsFixed(1)}%';
 }
 
 class _StatMetricCard extends StatelessWidget {

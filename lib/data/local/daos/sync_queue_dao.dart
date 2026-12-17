@@ -106,6 +106,58 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase> with _$SyncQueueDaoMixi
     );
   }
 
+  /// Marks an op as permanently failed (non-retryable 4xx or server-rejected)
+  /// so automatic sync stops retrying it, while keeping it visible until resolved.
+  Future<void> markPermanentlyFailed(String id) {
+    return customUpdate(
+      'UPDATE sync_queue SET attempts = ? WHERE id = ?',
+      variables: [Variable.withInt(maxAttempts), Variable.withString(id)],
+      updates: {syncQueueTable},
+    );
+  }
+
+  /// Resets stuck ops so the user can manually retry them from Settings.
+  Future<void> retryStuckOps() {
+    return (update(syncQueueTable)
+          ..where((s) =>
+              s.syncedAt.isNull() & s.attempts.isBiggerOrEqualValue(maxAttempts)))
+        .write(const SyncQueueTableCompanion(attempts: Value(0)));
+  }
+
+  /// Clears stuck/permanently rejected ops after the user reviews and dismisses them.
+  Future<void> discardStuckOps() {
+    return (update(syncQueueTable)
+          ..where((s) =>
+              s.syncedAt.isNull() & s.attempts.isBiggerOrEqualValue(maxAttempts)))
+        .write(SyncQueueTableCompanion(syncedAt: Value(DateTime.now())));
+  }
+
+  Future<List<SyncQueueTableData>> getStuckOps() {
+    return (select(syncQueueTable)
+          ..where((s) =>
+              s.syncedAt.isNull() & s.attempts.isBiggerOrEqualValue(maxAttempts))
+          ..orderBy([(s) => OrderingTerm.asc(s.createdAt)]))
+        .get();
+  }
+
+  Stream<int> watchRetryableCount() {
+    final count = syncQueueTable.id.count();
+    final query = selectOnly(syncQueueTable)
+      ..addColumns([count])
+      ..where(syncQueueTable.syncedAt.isNull() &
+          syncQueueTable.attempts.isSmallerThanValue(maxAttempts));
+    return query.map((row) => row.read(count) ?? 0).watchSingle();
+  }
+
+  Stream<int> watchStuckCount() {
+    final count = syncQueueTable.id.count();
+    final query = selectOnly(syncQueueTable)
+      ..addColumns([count])
+      ..where(syncQueueTable.syncedAt.isNull() &
+          syncQueueTable.attempts.isBiggerOrEqualValue(maxAttempts));
+    return query.map((row) => row.read(count) ?? 0).watchSingle();
+  }
+
   Future<int> pendingCount() {
     final count = syncQueueTable.id.count();
     final query = selectOnly(syncQueueTable)

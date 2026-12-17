@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode, kDebugMode;
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -288,11 +289,7 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => LegalConstants.showTermsDialog(context),
                 ),
                 const Divider(height: 1, indent: 56),
-                const ListTile(
-                  leading: Icon(Icons.info_outline_rounded),
-                  title: Text('App Version'),
-                  subtitle: Text('1.0.0 (Build 1)'),
-                ),
+                const _AppVersionTile(),
               ],
             ),
           ),
@@ -453,8 +450,15 @@ class SettingsScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Household Categories', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                          Expanded(
+                            child: Text(
+                              'Household Categories',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           IconButton(
+                            tooltip: 'Add category',
                             icon: const Icon(Icons.add_rounded),
                             onPressed: () => _showAddCategoryDialog(context, ref),
                           ),
@@ -487,10 +491,12 @@ class SettingsScreen extends ConsumerWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
+                                        tooltip: 'Edit category',
                                         icon: const Icon(Icons.edit_outlined, size: 20),
                                         onPressed: () => _showEditCategoryDialog(context, ref, c),
                                       ),
                                       IconButton(
+                                        tooltip: 'Delete category',
                                         icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
                                         onPressed: () async {
                                           final confirm = await AppFeedback.showConfirmDialog(
@@ -1373,6 +1379,33 @@ class SettingsScreen extends ConsumerWidget {
 /// This is the surface that was missing when a user lost data: sync had been
 /// failing silently, nothing on screen indicated it, and they reinstalled the
 /// app believing everything was safely on the server.
+/// Shows the version and build number of the installed app (read from the
+/// platform, so it can never drift from pubspec.yaml).
+class _AppVersionTile extends StatelessWidget {
+  const _AppVersionTile();
+
+  static Future<String> _label() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return '${info.version} (Build ${info.buildNumber})';
+    } catch (_) {
+      return 'Unknown';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _label(),
+      builder: (context, snap) => ListTile(
+        leading: const Icon(Icons.info_outline_rounded),
+        title: const Text('App Version'),
+        subtitle: Text(snap.data ?? '…'),
+      ),
+    );
+  }
+}
+
 class _BackupStatusBanner extends ConsumerWidget {
   const _BackupStatusBanner();
 
@@ -1382,6 +1415,8 @@ class _BackupStatusBanner extends ConsumerWidget {
     if (health == SyncHealth.healthy) return const SizedBox.shrink();
 
     final pending = ref.watch(pendingSyncCountProvider).valueOrNull ?? 0;
+    final stuck = ref.watch(stuckSyncCountProvider).valueOrNull ?? 0;
+    final rejections = ref.watch(syncRejectionsProvider);
     final lastSync = ref.watch(lastSyncAtProvider);
     final isStale = health == SyncHealth.stale;
     final cs = Theme.of(context).colorScheme;
@@ -1390,7 +1425,14 @@ class _BackupStatusBanner extends ConsumerWidget {
     final plural = pending == 1 ? '' : 's';
 
     String text;
-    if (!isStale) {
+    if (rejections.isNotEmpty) {
+      final first = rejections.first;
+      final more = rejections.length > 1 ? ' (+${rejections.length - 1} more)' : '';
+      text = 'Server rejected ${rejections.length} change(s): ${first.reason}$more';
+    } else if (stuck > 0) {
+      text = '$stuck change(s) failed repeated sync attempts and paused. '
+          'You can retry or discard them below.';
+    } else if (!isStale) {
       text = '$pending change$plural waiting to be backed up.';
     } else if (lastSync == null) {
       text = '$pending change$plural have never been backed up. '
@@ -1411,26 +1453,68 @@ class _BackupStatusBanner extends ConsumerWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color.withValues(alpha: 0.4)),
         ),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isStale ? Icons.warning_amber_rounded : Icons.cloud_upload_outlined,
-              size: 18,
-              color: color,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  fontWeight: FontWeight.w600,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isStale ? Icons.warning_amber_rounded : Icons.cloud_upload_outlined,
+                  size: 18,
                   color: color,
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
             ),
+            if (stuck > 0 || rejections.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () async {
+                      final outcome = await ref.read(syncServiceProvider).retryStuckOperations();
+                      if (context.mounted) {
+                        if (outcome.isSuccess && !outcome.hasUnsyncedData) {
+                          AppFeedback.showSuccess(context, outcome.message);
+                        } else {
+                          AppFeedback.showWarning(context, outcome.message);
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Retry failed'),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await ref.read(syncServiceProvider).discardStuckOperations();
+                      if (context.mounted) {
+                        AppFeedback.showInfo(context, 'Cleared failed sync items.');
+                      }
+                    },
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                    label: const Text('Discard stuck'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: cs.error,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -1624,6 +1708,7 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
                 hintText: 'e.g. 7K2P9XQ4',
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
+                  tooltip: 'Paste invite code',
                   icon: const Icon(Icons.paste_rounded),
                   onPressed: () async {
                     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -1910,19 +1995,25 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.roofing_rounded, color: cs.primary, size: 28),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Manage Household',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.roofing_rounded, color: cs.primary, size: 28),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Manage Household',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.pop(context),
                   ),

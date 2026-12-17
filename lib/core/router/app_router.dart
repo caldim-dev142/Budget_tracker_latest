@@ -21,6 +21,8 @@ import '../../features/more/presentation/more_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/borrow_lending/presentation/borrow_lending_screen.dart';
 import '../../features/auth/providers/auth_providers.dart';
+import '../../features/guide/guide_gate.dart';
+import '../../features/guide/guide_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/recurring/presentation/recurring_lifecycle.dart';
 import '../../features/recurring/presentation/recurring_screen.dart';
@@ -97,10 +99,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const OnboardingScreen(),
       ),
 
+      // Welcome guide (no nav shell)
+      GoRoute(path: '/guide', builder: (_, __) => const GuideScreen()),
+
       // Main shell with bottom navigation
       ShellRoute(
         builder: (context, state, child) =>
-            NavShell(child: RecurringLifecycle(child: ShareIntake(child: child))),
+            NavShell(
+                child: FirstRunGuide(
+                    child: RecurringLifecycle(child: ShareIntake(child: child)))),
         routes: [
           GoRoute(
             path: '/dashboard',
