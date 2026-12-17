@@ -53,15 +53,18 @@ class SyncRejection {
         'recordedAt': recordedAt.toIso8601String(),
       };
 
-  factory SyncRejection.fromJson(Map<String, dynamic> json) => SyncRejection(
-        id: json['id']?.toString() ?? 'unknown',
-        entity: json['entity']?.toString() ?? 'entry',
-        reason: json['reason']?.toString() ?? 'Rejected by server',
-        statusCode: (json['statusCode'] as num?)?.toInt(),
-        recordedAt:
-            DateTime.tryParse(json['recordedAt']?.toString() ?? '')?.toLocal() ??
-                DateTime.now(),
-      );
+  factory SyncRejection.fromJson(Map<String, dynamic> json) {
+    final raw = json['reason']?.toString() ?? 'Rejected by server';
+    return SyncRejection(
+      id: json['id']?.toString() ?? 'unknown',
+      entity: json['entity']?.toString() ?? 'entry',
+      reason: SyncService.humanizeRejectionReason(raw),
+      statusCode: (json['statusCode'] as num?)?.toInt(),
+      recordedAt:
+          DateTime.tryParse(json['recordedAt']?.toString() ?? '')?.toLocal() ??
+              DateTime.now(),
+    );
+  }
 }
 
 /// Active server rejections waiting for user review, retry, or discard.
@@ -982,14 +985,37 @@ class SyncService {
       if (item is! Map) continue;
       final id = item['id']?.toString();
       if (id == null || id.isEmpty) continue;
-      final reason = item['reason']?.toString().trim();
+      final rawReason = item['reason']?.toString().trim();
+      final reason = (rawReason == null || rawReason.isEmpty)
+          ? 'Rejected by server'
+          : humanizeRejectionReason(rawReason);
       out[id] = SyncRejection(
         id: id,
         entity: 'entry',
-        reason: (reason == null || reason.isEmpty) ? 'Rejected by server' : reason,
+        reason: reason,
         recordedAt: now,
       );
     }
+  }
+
+  /// Translates low-level server DTO/DB rejection strings into clear, actionable
+  /// user-facing messages so users never see internal field names like `amountPaise`.
+  static String humanizeRejectionReason(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('amountPaise must be an integer')) {
+      return 'An entry amount is too large to sync — edit or delete it in Transactions';
+    }
+    if (trimmed.contains('Only adjustments and income deductions may be negative')) {
+      return 'Amount cannot be negative for this transaction type';
+    }
+    final closedMatch = RegExp(r'closed month (\d{4}-\d{2})').firstMatch(trimmed);
+    if (closedMatch != null) {
+      return 'Month ${closedMatch.group(1)} is closed — reopen it to sync changes';
+    }
+    if (trimmed.contains('Referenced account') && trimmed.contains('does not exist')) {
+      return 'Linked account does not exist on server — reassign or force sync';
+    }
+    return trimmed;
   }
 
   /// Returns true for permanent HTTP 4xx client/validation errors that retrying
@@ -1043,14 +1069,21 @@ class SyncService {
       }
       final rejectedMap = extractBatchEntryRejections(responseBody);
 
-      // Clear prior entry rejections that did not re-occur for pushed entries.
+      // Clear prior entry rejections that did not re-occur for pushed entries,
+      // or that belong to entries no longer present in the database.
+      final activeIds = pushedEntryIds.toSet();
+      final existingRejections = _ref.read(syncRejectionsProvider);
+      final staleMissingIds = existingRejections
+          .where((r) => r.entity == 'entry' && !activeIds.contains(r.id))
+          .map((r) => r.id);
       final clearedIds = queuedEntryOpsBeforePush
           .map((op) => op.entityId)
           .where((id) => !rejectedMap.containsKey(id))
           .toList();
-      if (clearedIds.isNotEmpty || rejectedMap.isEmpty) {
+      if (clearedIds.isNotEmpty || rejectedMap.isEmpty || staleMissingIds.isNotEmpty) {
         await _clearRejectionsForIds([
           ...clearedIds,
+          ...staleMissingIds,
           if (failed == 0 && rejectedMap.isEmpty) ...pushedEntryIds,
           'sync_batch',
         ]);

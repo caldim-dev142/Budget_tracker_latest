@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/local/database.dart';
 import '../../categorize/category_rules.dart';
 import 'csv_import_parser.dart';
+import 'statement_categorizer.dart';
 
 const _uuid = Uuid();
 
@@ -27,11 +28,32 @@ class PreviewRow {
   String? ruleCategoryId;
   String? rulePattern;
 
+  /// Where [ruleCategoryId] came from: 'rule' (the user's own rule),
+  /// 'learned' (what the user did with this merchant before) or 'suggested'
+  /// (built-in merchant list). Null when the default category is used.
+  String? categorySource;
+
+  /// Short label for the preview line.
+  String get sourceLabel => switch (categorySource) {
+        'rule' => ' (rule)',
+        'learned' => ' (learned)',
+        'suggested' => ' (suggested - check)',
+        _ => '',
+      };
+
   /// Re-applies [matcher] (e.g. after the user created a rule from a row).
-  void applyRules(CategoryMatcher? matcher) {
+  void applyRules(CategoryMatcher? matcher, {StatementCategorizer? fallback}) {
     final rule = (matcher == null || row.kind == null) ? null : matcher.match(row.description, row.kind!);
     ruleCategoryId = rule?.categoryId;
     rulePattern = rule?.pattern;
+    categorySource = rule == null ? null : 'rule';
+    if (rule == null && fallback != null && row.kind != null) {
+      final s = fallback.suggest(row.description, row.kind!);
+      if (s != null) {
+        ruleCategoryId = s.categoryId;
+        categorySource = s.source;
+      }
+    }
   }
 
   bool get importable => row.isValid && !monthClosed;
@@ -53,12 +75,46 @@ class CsvImportService {
 
   final AppDatabase _db;
 
+  /// Builds the learned + built-in category suggester from this household's
+  /// own categories and its past entries (last 12 months). Never throws.
+  Future<StatementCategorizer?> loadCategorizer(String householdId) async {
+    try {
+      final cats = await (_db.select(_db.categoriesTable)
+            ..where((c) => c.householdId.equals(householdId) & c.archivedAt.isNull()))
+          .get();
+      final since = DateTime.now().subtract(const Duration(days: 365));
+      final past = await (_db.select(_db.entriesTable)
+            ..where((e) =>
+                e.householdId.equals(householdId) &
+                e.deletedAt.isNull() &
+                e.parentId.isNull() &
+                e.entryDate.isBiggerOrEqualValue(since)))
+          .get();
+      final history = learnFromHistory([
+        for (final e in past)
+          if ((e.note ?? '').isNotEmpty && (e.kind == 'spending' || e.kind == 'income'))
+            (note: e.note!, kind: e.kind, categoryId: e.categoryId),
+      ]);
+      return StatementCategorizer(
+        [
+          for (final c in cats)
+            if (!c.isSystem && (c.kind == 'spending' || c.kind == 'income'))
+              CatInfo(id: c.id, name: c.name, kind: c.kind),
+        ],
+        history: history,
+      );
+    } catch (_) {
+      return null; // suggestions are optional
+    }
+  }
+
   /// Flags duplicates (inside the file and against existing entries) and rows
   /// that fall in closed months.
   Future<List<PreviewRow>> annotate(
     List<MappedRow> rows, {
     required String householdId,
     CategoryMatcher? matcher,
+    StatementCategorizer? fallback,
   }) async {
     final dated = rows.where((r) => r.isValid && r.date != null).toList();
     final exactExisting = <String>{};
@@ -113,7 +169,7 @@ class CsvImportService {
       } else {
         dup = DuplicateLevel.none;
       }
-      out.add(PreviewRow(row: r, duplicate: dup, monthClosed: closedMonths.contains(ym))..applyRules(matcher));
+      out.add(PreviewRow(row: r, duplicate: dup, monthClosed: closedMonths.contains(ym))..applyRules(matcher, fallback: fallback));
     }
     return out;
   }
@@ -154,21 +210,46 @@ class CsvImportService {
             continue;
           }
           final note = r.description.length > 200 ? r.description.substring(0, 200) : r.description;
+          final entryId = _uuid.v4();
+          final categoryId = p.ruleCategoryId ?? (r.kind == 'income' ? incomeCategoryId : spendingCategoryId);
+          final entryDate = DateTime(d.year, d.month, d.day, 12);
+          final cleanNote = note.isEmpty ? null : note;
           await _db.into(_db.entriesTable).insert(
                 EntriesTableCompanion.insert(
-                  id: _uuid.v4(),
+                  id: entryId,
                   householdId: householdId,
-                  categoryId: p.ruleCategoryId ?? (r.kind == 'income' ? incomeCategoryId : spendingCategoryId),
+                  categoryId: categoryId,
                   kind: r.kind!,
                   accountId: Value(accountId),
-                  entryDate: DateTime(d.year, d.month, d.day, 12),
+                  entryDate: entryDate,
                   amountPaise: r.amountPaise,
-                  note: Value(note.isEmpty ? null : note),
+                  note: Value(cleanNote),
                   createdBy: userId,
                   createdAt: now,
                   updatedAt: now,
                 ),
               );
+          await _db.syncQueueDao.enqueue(
+            id: _uuid.v4(),
+            op: 'insert',
+            entity: 'entry',
+            entityId: entryId,
+            payload: {
+              'id': entryId,
+              'householdId': householdId,
+              'categoryId': categoryId,
+              'kind': r.kind!,
+              'accountId': accountId,
+              'cardId': null,
+              'entryDate': entryDate.toIso8601String(),
+              'amountPaise': r.amountPaise,
+              'note': cleanNote,
+              'parentId': null,
+              'version': 1,
+              'createdAt': now.toIso8601String(),
+              'updatedAt': now.toIso8601String(),
+            },
+          );
           imported++;
         }
       });

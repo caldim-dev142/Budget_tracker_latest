@@ -269,7 +269,7 @@ void main() {
       final outcome1 = await syncService.syncAllQueue();
 
       expect(outcome1.hasRejections, isTrue);
-      expect(outcome1.message, contains('Cannot modify entries in closed month 2026-10.'));
+      expect(outcome1.message, contains('Month 2026-10 is closed'));
       expect(outcome1.stuckCount, 1);
 
       final stuckOps = await db.syncQueueDao.getStuckOps();
@@ -366,5 +366,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Not backed up • Month 2026-10 is closed'), findsOneWidget);
+    expect(find.text('Fix'), findsOneWidget);
+  });
+
+  test('humanizeRejectionReason translates amountPaise technical error to friendly message', () {
+    final msg = SyncService.humanizeRejectionReason(
+      'amountPaise must be an integer number of paise.',
+    );
+    expect(msg, isNot(contains('amountPaise')));
+    expect(msg, contains('too large'));
   });
 }

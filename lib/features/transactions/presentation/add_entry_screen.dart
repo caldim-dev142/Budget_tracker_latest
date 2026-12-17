@@ -246,10 +246,20 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
         EntryKind.saving => 'Saving',
       };
   
+  static const double _maxAmountRupees = 99999999999.99;
+
+  bool get _isAmountTooLarge {
+    if (_amountStr.isEmpty) return false;
+    final val = double.tryParse(_amountStr);
+    return val == null || !val.isFinite || val > _maxAmountRupees;
+  }
+
   Money? get _parsedAmount {
     if (_amountStr.isEmpty) return null;
     try {
-      return Money.fromRupees(double.parse(_amountStr));
+      final val = double.parse(_amountStr);
+      if (!val.isFinite || val > _maxAmountRupees) return null;
+      return Money.fromRupees(val);
     } catch (_) {
       return null;
     }
@@ -258,6 +268,13 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   Future<void> _save() async {
     if (!ref.read(householdRoleProvider).canEdit) {
       AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
+    if (_isAmountTooLarge) {
+      AppFeedback.showWarning(
+        context,
+        'Maximum allowed amount is ₹99,99,99,99,999.99.',
+      );
       return;
     }
     if (_parsedAmount == null || _parsedAmount!.isZero) {
@@ -610,6 +627,9 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
                           fontWeight: FontWeight.w800,
                           fontSize: 38,
                         ),
+                        errorText: _isAmountTooLarge
+                            ? 'Maximum amount is ₹99,99,99,99,999.99'
+                            : null,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: UnderlineInputBorder(

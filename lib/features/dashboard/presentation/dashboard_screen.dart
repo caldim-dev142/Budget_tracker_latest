@@ -48,89 +48,96 @@ class DashboardScreen extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(dashboardProvider((ym, householdId)));
-        },
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            // App bar with month switcher
-            SliverAppBar(
-              floating: true,
-              pinned: false,
-              elevation: 0,
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              title: const MonthSwitcher(),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.notifications_outlined),
-                  onPressed: () => context.push('/notifications'),
-                  tooltip: 'Notifications',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.settings_outlined),
-                  onPressed: () => context.push('/settings'),
-                  tooltip: 'Settings',
-                ),
-              ],
-            ),
-
-            // Dashboard content
-            dashAsync.when(
-              loading: () => const SliverFillRemaining(
-                child: _DashboardSkeleton(),
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        title: const MonthSwitcher(),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => context.push('/notifications'),
+            tooltip: 'Notifications',
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+            tooltip: 'Settings',
+          ),
+        ],
+      ),
+      body: dashAsync.when(
+        loading: () => const SingleChildScrollView(child: _DashboardSkeleton()),
+        error: (e, _) => Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 48, color: cs.error),
+              const SizedBox(height: 16),
+              Text('Failed to load dashboard', style: TextStyle(color: cs.error)),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => ref.invalidate(dashboardProvider((ym, householdId))),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
               ),
-              error: (e, _) => SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.error_outline_rounded,
-                          size: 48,
-                          color: cs.error),
-                      const SizedBox(height: 16),
-                      Text('Failed to load dashboard', style: TextStyle(color: cs.error)),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: () => ref.invalidate(dashboardProvider((ym, householdId))),
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              data: (vm) => SliverList(
-                delegate: SliverChildListDelegate(AppReveal.stagger([
-                  _HeroRemaining(waterfall: vm.waterfall),
-                  if (vm.snapshot?.isClosed == true && vm.snapshot!.reconciliationDifference.paise != 0) ...[
-                    const SizedBox(height: 16),
-                    _ReconciliationInsightBanner(difference: vm.snapshot!.reconciliationDifference),
-                  ],
-                  const SizedBox(height: 16),
-                  _InsightsPreviewCard(waterfall: vm.waterfall, ym: ym),
-                  const SizedBox(height: 16),
-                  const RecurringDueCard(showManageLink: true),
-                  _WaterfallCard(result: vm.waterfall),
-                  const SizedBox(height: 16),
-                  _AccountsPanel(
-                    totalAvailable: vm.totalAvailable,
-                    ccOutstanding: vm.ccOutstanding,
-                    returnAwaited: vm.returnAwaited,
-                    toBePaid: vm.toBePaid,
-                  ),
-                  const SizedBox(height: 16),
-                  _AnnualTargetsCard(householdId: householdId),
-                  const SizedBox(height: 16),
-                  if (vm.layerBudgets.isNotEmpty)
-                    _LayerBudgetsSection(budgets: vm.layerBudgets),
-                  const SizedBox(height: 84), // FAB clearance
-                ])),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
+        data: (vm) {
+          final isShortLandscape = MediaQuery.sizeOf(context).height < 520;
+          final scrollItems = AppReveal.stagger([
+            if (isShortLandscape) ...[
+              _HeroRemaining(waterfall: vm.waterfall),
+              const SizedBox(height: 10),
+            ],
+            if (vm.snapshot?.isClosed == true &&
+                vm.snapshot!.reconciliationDifference.paise != 0) ...[
+              _ReconciliationInsightBanner(
+                difference: vm.snapshot!.reconciliationDifference,
+              ),
+              const SizedBox(height: 12),
+            ],
+            _InsightsPreviewCard(waterfall: vm.waterfall, ym: ym),
+            const SizedBox(height: 12),
+            const RecurringDueCard(showManageLink: true),
+            _WaterfallCard(result: vm.waterfall),
+            const SizedBox(height: 16),
+            _AccountsPanel(
+              totalAvailable: vm.totalAvailable,
+              ccOutstanding: vm.ccOutstanding,
+              returnAwaited: vm.returnAwaited,
+              toBePaid: vm.toBePaid,
+            ),
+            const SizedBox(height: 16),
+            _AnnualTargetsCard(householdId: householdId),
+            const SizedBox(height: 16),
+            if (vm.layerBudgets.isNotEmpty)
+              _LayerBudgetsSection(budgets: vm.layerBudgets),
+            const SizedBox(height: 84), // FAB clearance
+          ]);
+
+          return Column(
+            children: [
+              // Pinned hero balance card in portrait — stays fixed while cards below scroll.
+              // On compact landscape phones (<520dp tall), let it scroll so the list retains space.
+              if (!isShortLandscape) ...[
+                _HeroRemaining(waterfall: vm.waterfall),
+                const SizedBox(height: 10),
+              ],
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(dashboardProvider((ym, householdId)));
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: scrollItems,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -164,7 +171,7 @@ class _HeroRemaining extends StatelessWidget {
               ),
             ],
           ),
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -174,23 +181,23 @@ class _HeroRemaining extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
                           color: Color(0x33FFFFFF),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.account_balance_wallet_outlined,
-                          size: 18,
+                          size: 16,
                           color: Colors.white,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       const Text(
                         'REMAINING BUDGET',
                         style: TextStyle(
                           color: Colors.white70,
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
                         ),
@@ -199,44 +206,62 @@ class _HeroRemaining extends StatelessWidget {
                   ),
                   const Icon(
                     Icons.chevron_right_rounded,
-                    size: 22,
+                    size: 20,
                     color: Colors.white70,
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              MoneyText(
-                waterfall.remaining,
-                countUp: true,
-                style: TextStyle(
-                  color: waterfall.remaining.isNegative ? const Color(0xFFFFC9C0) : Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 36,
-                  letterSpacing: -0.5,
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MoneyText(
+                    waterfall.remaining,
+                    countUp: true,
+                    style: TextStyle(
+                      color: waterfall.remaining.isNegative ? const Color(0xFFFFC9C0) : Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 32,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               Container(height: 1, color: Colors.white.withValues(alpha: 0.15)),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _HeroSubMetric(
-                    label: 'Income',
-                    amount: waterfall.income,
-                    color: const Color(0xFFA8F5CB),
+                  Expanded(
+                    child: _HeroSubMetric(
+                      label: 'Income',
+                      amount: waterfall.income,
+                      color: const Color(0xFFA8F5CB),
+                    ),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
-                  _HeroSubMetric(
-                    label: 'Spending',
-                    amount: waterfall.spending,
-                    color: const Color(0xFFFFC9C0),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: _HeroSubMetric(
+                        label: 'Spending',
+                        amount: waterfall.spending,
+                        color: const Color(0xFFFFC9C0),
+                      ),
+                    ),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
-                  _HeroSubMetric(
-                    label: 'Saved',
-                    amount: waterfall.saving,
-                    color: Colors.white,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: _HeroSubMetric(
+                        label: 'Saved',
+                        amount: waterfall.saving,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -266,6 +291,8 @@ class _HeroSubMetric extends StatelessWidget {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Colors.white60,
             fontSize: 12,
@@ -273,13 +300,20 @@ class _HeroSubMetric extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        MoneyText(
-          amount,
-          countUp: true,
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
+        SizedBox(
+          width: double.infinity,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: MoneyText(
+              amount,
+              countUp: true,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
           ),
         ),
       ],
@@ -441,64 +475,81 @@ class _WaterfallRow extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: badgeBg,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              iconData,
-              size: 16,
-              color: iconColor,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              step.label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: step.isFinal ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 15,
-                  ),
-            ),
-          ),
-          // ⓘ Info button for each step
-          InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _showStepInfo(context, step, result),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: badgeBg,
+                shape: BoxShape.circle,
+              ),
               child: Icon(
-                Icons.info_outline_rounded,
-                size: 15,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                iconData,
+                size: 16,
+                color: iconColor,
               ),
             ),
-          ),
-          if (step.label == 'Opening')
-            IconButton(
-              icon: Icon(Icons.edit_outlined, size: 16, color: cs.primary),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              tooltip: 'Edit Opening Balance',
-              onPressed: () {
-                _showEditOpeningBalance(context, ref, step.amount);
-              },
+            const SizedBox(width: 12),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      step.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: step.isFinal ? FontWeight.w700 : FontWeight.w500,
+                            fontSize: 15,
+                          ),
+                    ),
+                  ),
+                  // ⓘ Info button for each step
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _showStepInfo(context, step, result),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ),
+                  if (step.label == 'Opening')
+                    IconButton(
+                      icon: Icon(Icons.edit_outlined, size: 16, color: cs.primary),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Edit Opening Balance',
+                      onPressed: () {
+                        _showEditOpeningBalance(context, ref, step.amount);
+                      },
+                    ),
+                ],
+              ),
             ),
-          const SizedBox(width: 8),
-          MoneyText(
-            step.amount,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: textColor,
-                  fontWeight: step.isFinal ? FontWeight.w800 : FontWeight.w600,
-                  fontSize: 15,
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.48),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: MoneyText(
+                  step.amount,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: textColor,
+                        fontWeight: step.isFinal ? FontWeight.w800 : FontWeight.w600,
+                        fontSize: 15,
+                      ),
                 ),
-          ),
-        ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -554,9 +605,17 @@ class _WaterfallRow extends ConsumerWidget {
                     ],
                   ),
                 ),
-                MoneyText(step.amount,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 18)),
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: MoneyText(step.amount,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 18)),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -895,19 +954,25 @@ class _AccountRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w500,
                     fontSize: 15,
                   ),
             ),
           ),
-          MoneyText(
-            amount,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: amountColor,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
+          const SizedBox(width: 8),
+          FittedAmount(
+            maxWidth: 160,
+            child: MoneyText(
+              amount,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: amountColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+            ),
           ),
         ],
       ),
@@ -1303,12 +1368,15 @@ class _AnnualTargetsCard extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            MoneyText(
-                              Money(t.targetPaise),
-                              style: TextStyle(
-                                color: targetColor,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                            FittedAmount(
+                              maxWidth: 140,
+                              child: MoneyText(
+                                Money(t.targetPaise),
+                                style: TextStyle(
+                                  color: targetColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -1352,12 +1420,21 @@ class _AnnualTargetStat extends StatelessWidget {
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 2),
-            MoneyText(
-              amount,
-              style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: MoneyText(
+                  amount,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
             ),
           ],
         ),
@@ -1421,19 +1498,19 @@ class _InsightsPreviewCard extends ConsumerWidget {
         child: InkWell(
           onTap: () => context.push('/more/explain-month'),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, size: 20, color: cs.primary),
-                    const SizedBox(width: 8),
+                    Icon(Icons.auto_awesome_rounded, size: 17, color: cs.primary),
+                    const SizedBox(width: 6),
                     const Expanded(
                       child: Text(
                         'Smart insights',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700),
+                            fontSize: 13.5, fontWeight: FontWeight.w700),
                       ),
                     ),
                     Text(
@@ -1443,53 +1520,63 @@ class _InsightsPreviewCard extends ConsumerWidget {
                           fontWeight: FontWeight.w600,
                           color: cs.primary),
                     ),
-                    Icon(Icons.chevron_right_rounded, color: cs.primary),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: cs.primary),
                   ],
                 ),
-                const SizedBox(height: 8),
-                for (final l in lines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6, right: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Icon(
-                            l.tone == InsightTone.watch
-                                ? Icons.error_outline_rounded
-                                : l.tone == InsightTone.good
-                                    ? Icons.check_circle_outline_rounded
-                                    : Icons.info_outline_rounded,
-                            size: 16,
-                            color: l.tone == InsightTone.watch
-                                ? const Color(0xFFF2A93B)
-                                : l.tone == InsightTone.good
-                                    ? const Color(0xFF1E8E5A)
-                                    : cs.onSurfaceVariant,
-                          ),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (lines.isNotEmpty) ...[
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                lines.first.tone == InsightTone.watch
+                                    ? Icons.error_outline_rounded
+                                    : lines.first.tone == InsightTone.good
+                                        ? Icons.check_circle_outline_rounded
+                                        : Icons.info_outline_rounded,
+                                size: 14,
+                                color: lines.first.tone == InsightTone.watch
+                                    ? const Color(0xFFF2A93B)
+                                    : lines.first.tone == InsightTone.good
+                                        ? const Color(0xFF1E8E5A)
+                                        : cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                lines.first.text,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, height: 1.25),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l.text,
-                            style: const TextStyle(fontSize: 13, height: 1.35),
-                          ),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/more/ask'),
+                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
+                      label: const Text(
+                        'Ask CalBudget',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      ),
                     ),
-                  ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/more/ask'),
-                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                    label: const Text('Ask CalBudget'),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),

@@ -59,7 +59,7 @@ class CardsScreen extends ConsumerWidget {
         data: (cards) {
           if (cards.isEmpty) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -102,7 +102,7 @@ class CardsScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
             );
           }
 
@@ -492,27 +492,35 @@ class _CreditCardWidget extends ConsumerWidget {
               ),
               const Divider(height: 20),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Outstanding Balance',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w500,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Outstanding Balance',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: MoneyText(
+                              Money(liveOutstanding),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineMedium
+                                  ?.copyWith(color: cs.error, fontWeight: FontWeight.w800),
                             ),
-                      ),
-                      const SizedBox(height: 4),
-                      MoneyText(
-                        Money(liveOutstanding),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineMedium
-                            ?.copyWith(color: cs.error, fontWeight: FontWeight.w800),
-                      ),
-                    ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -627,14 +635,17 @@ class _CardTransactionsSheet extends ConsumerWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          MoneyText(
-                            Money(t.amountPaise.abs()),
-                            signed: false,
-                            style: TextStyle(
-                              color: isPay
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.error,
-                              fontWeight: FontWeight.w700,
+                          FittedAmount(
+                            maxWidth: 105,
+                            child: MoneyText(
+                              Money(t.amountPaise.abs()),
+                              signed: false,
+                              style: TextStyle(
+                                color: isPay
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.error,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           IconButton(

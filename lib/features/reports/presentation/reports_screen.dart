@@ -31,22 +31,17 @@ class ReportsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-        children: AppReveal.stagger([
-          // Month Summary Overview Banner
-          vmAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: SkeletonLoader(
-                width: double.infinity,
-                height: 120,
-                borderRadius: 24,
-              ),
+      body: Builder(
+        builder: (context) {
+          final isShortLandscape = MediaQuery.sizeOf(context).height < 520;
+          final summaryBanner = vmAsync.when(
+            loading: () => const SkeletonLoader(
+              width: double.infinity,
+              height: 108,
+              borderRadius: 24,
             ),
             error: (_, __) => const SizedBox.shrink(),
             data: (vm) => Container(
-              margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
@@ -62,7 +57,7 @@ class ReportsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -75,96 +70,164 @@ class ReportsScreen extends ConsumerWidget {
                       letterSpacing: 0.8,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Total Inflow', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          MoneyText(
-                            vm.waterfall.income,
-                            style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.w800, fontSize: 18),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Total Inflow',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: MoneyText(
+                                  vm.waterfall.income,
+                                  style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.w800, fontSize: 18),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Total Spending', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          MoneyText(
-                            vm.waterfall.spending,
-                            style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w800, fontSize: 18),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Total Spending',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: MoneyText(
+                                  vm.waterfall.spending,
+                                  style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w800, fontSize: 18),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Net Remaining', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          MoneyText(
-                            vm.waterfall.remaining,
-                            style: TextStyle(
-                              color: vm.waterfall.remaining.isNegative ? const Color(0xFFFF8A80) : Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                            ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Net Remaining',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: MoneyText(
+                                  vm.waterfall.remaining,
+                                  style: TextStyle(
+                                    color: vm.waterfall.remaining.isNegative ? const Color(0xFFFF8A80) : Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-          ),
-          const _ReportCard(
-            title: 'Custom Date Range',
-            subtitle: 'Totals and categories for any period you choose',
-            icon: Icons.date_range_rounded,
-            reportId: 'range',
-          ),
-          const _ReportCard(
-            title: 'Monthly Trends',
-            subtitle: 'Income & spending trends over time',
-            icon: Icons.show_chart_rounded,
-            reportId: 'trends',
-          ),
-          const _ReportCard(
-            title: 'Category Breakdown',
-            subtitle: 'Where the money goes by category',
-            icon: Icons.donut_large_rounded,
-            reportId: 'breakdown',
-          ),
-          const _ReportCard(
-            title: 'Cashflow Distribution',
-            subtitle: 'Plan vs Actual allocation layer analysis',
-            icon: Icons.balance_rounded,
-            reportId: 'needs_wants',
-          ),
-          const _ReportCard(
-            title: 'Cash Flow',
-            subtitle: 'Total inward vs outward cash flow',
-            icon: Icons.swap_vert_rounded,
-            reportId: 'cash_flow',
-          ),
-          const _ReportCard(
-            title: 'Goal Progress',
-            subtitle: 'Sinking funds & saving goals trajectory',
-            icon: Icons.flag_rounded,
-            reportId: 'goal_progress',
-          ),
-          const _ReportCard(
-            title: 'Yearly Summary',
-            subtitle: 'Annual roll-up of all financial months',
-            icon: Icons.calendar_month_rounded,
-            reportId: 'yearly',
-          ),
-        ]),
+          );
+
+          const cards = [
+            _ReportCard(
+              title: 'Custom Date Range',
+              subtitle: 'Totals and categories for any period you choose',
+              icon: Icons.date_range_rounded,
+              reportId: 'range',
+            ),
+            _ReportCard(
+              title: 'Monthly Trends',
+              subtitle: 'Income & spending trends over time',
+              icon: Icons.show_chart_rounded,
+              reportId: 'trends',
+            ),
+            _ReportCard(
+              title: 'Category Breakdown',
+              subtitle: 'Where the money goes by category',
+              icon: Icons.donut_large_rounded,
+              reportId: 'breakdown',
+            ),
+            _ReportCard(
+              title: 'Cashflow Distribution',
+              subtitle: 'Plan vs Actual allocation layer analysis',
+              icon: Icons.balance_rounded,
+              reportId: 'needs_wants',
+            ),
+            _ReportCard(
+              title: 'Cash Flow',
+              subtitle: 'Total inward vs outward cash flow',
+              icon: Icons.swap_vert_rounded,
+              reportId: 'cash_flow',
+            ),
+            _ReportCard(
+              title: 'Goal Progress',
+              subtitle: 'Sinking funds & saving goals trajectory',
+              icon: Icons.flag_rounded,
+              reportId: 'goal_progress',
+            ),
+            _ReportCard(
+              title: 'Yearly Summary',
+              subtitle: 'Annual roll-up of all financial months',
+              icon: Icons.calendar_month_rounded,
+              reportId: 'yearly',
+            ),
+          ];
+
+          return Column(
+            children: [
+              // Pinned Month Summary Overview Banner in portrait; scrolls cleanly in compact landscape.
+              if (!isShortLandscape)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: summaryBanner,
+                ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                  children: AppReveal.stagger([
+                    if (isShortLandscape) ...[
+                      const SizedBox(height: 8),
+                      summaryBanner,
+                      const SizedBox(height: 12),
+                    ],
+                    ...cards,
+                  ]),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

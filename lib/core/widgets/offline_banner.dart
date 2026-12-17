@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../router/app_router.dart';
 import '../services/sync_service.dart';
 
 /// Emits `true` if network connectivity (wifi/mobile/ethernet) is active, `false` otherwise.
@@ -35,18 +36,20 @@ class OfflineBanner extends ConsumerWidget {
     final stuck = ref.watch(stuckSyncCountProvider).valueOrNull ?? 0;
     final rejections = ref.watch(syncRejectionsProvider);
 
+    final isStale = health == SyncHealth.stale;
     _BannerSpec? spec;
-    if (health == SyncHealth.stale) {
+    if (isStale) {
       // Surface the exact rejection reason or stuck-item prompt so errors are never silent.
       final bannerText = rejections.isNotEmpty
           ? 'Not backed up • ${rejections.first.reason}'
           : stuck > 0
-              ? 'Not backed up • $stuck change(s) failed sync (open Settings > Force Sync)'
+              ? 'Not backed up • $stuck change(s) failed sync (tap to fix)'
               : 'Not backed up • Your data is only on this phone';
       spec = _BannerSpec(
         color: Colors.red.shade700,
         icon: Icons.warning_amber_rounded,
         text: bannerText,
+        showFixAction: true,
       );
     } else if (isOffline) {
       spec = _BannerSpec(
@@ -78,6 +81,14 @@ class OfflineBanner extends ConsumerWidget {
               type: MaterialType.transparency,
               child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
+              child: InkWell(
+              onTap: spec?.showFixAction == true
+                  ? () {
+                      try {
+                        ref.read(appRouterProvider).push('/settings');
+                      } catch (_) {}
+                    }
+                  : null,
               child: Container(
               width: double.infinity,
               color: spec?.color ?? Colors.transparent,
@@ -103,9 +114,29 @@ class OfflineBanner extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    if (spec?.showFixAction == true) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Fix',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
+            ),
             ),
             ),
             ),
@@ -123,10 +154,12 @@ class _BannerSpec {
   final Color color;
   final IconData icon;
   final String text;
+  final bool showFixAction;
 
   const _BannerSpec({
     required this.color,
     required this.icon,
     required this.text,
+    this.showFixAction = false,
   });
 }

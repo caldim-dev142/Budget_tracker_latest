@@ -114,7 +114,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -131,7 +131,7 @@ class _EmptyState extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

@@ -110,7 +110,7 @@ class _PlannedBillsTab extends ConsumerWidget {
         data: (bills) {
           if (bills.isEmpty) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -137,7 +137,7 @@ class _PlannedBillsTab extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
             );
           }
 
