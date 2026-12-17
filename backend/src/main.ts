@@ -11,6 +11,8 @@ import {
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { parse as parseQueryString } from 'querystring';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -139,6 +141,32 @@ async function bootstrap() {
       timestamp: new Date().toISOString(),
     };
   });
+
+  // Public compliance HTML pages (Google Play Store requirements — no auth/JWT).
+  const loadPublicHtml = (filename: string): string => {
+    const cwdPath = join(process.cwd(), 'public', filename);
+    const relPath = join(__dirname, '..', 'public', filename);
+    const filePath = existsSync(cwdPath) ? cwdPath : relPath;
+    return readFileSync(filePath, 'utf-8');
+  };
+
+  const publicHtmlPages: Array<{ paths: string[]; html: string }> = [
+    { paths: ['/privacy', '/privacy/'], html: loadPublicHtml('privacy.html') },
+    { paths: ['/account-deletion', '/account-deletion/'], html: loadPublicHtml('account-deletion.html') },
+  ];
+
+  for (const page of publicHtmlPages) {
+    for (const routePath of page.paths) {
+      fastifyInstance.get(routePath, async (_request: any, reply: any) => {
+        reply
+          .status(200)
+          .header('Content-Type', 'text/html; charset=utf-8')
+          // Allow the page's embedded <style> block while keeping scripts/frames blocked.
+          .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+        return page.html;
+      });
+    }
+  }
 
   fastifyInstance.addHook('onRequest', (request: any, reply: any, done: () => void) => {
     request.rawStartTime = Date.now();
