@@ -12,6 +12,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../dashboard/providers/dashboard_providers.dart';
 
 const _uuid = Uuid();
 
@@ -608,7 +609,7 @@ class _ReserveLinesTab extends ConsumerWidget {
                               child: Card(
                                 child: ListTile(
                                   title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  subtitle: Text('Source: ${r.source}', style: TextStyle(color: cs.onSurfaceVariant)),
+                                  subtitle: Text('${r.yearMonth} • Source: ${r.source}', style: TextStyle(color: cs.onSurfaceVariant)),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -695,9 +696,7 @@ class _ReserveLinesTab extends ConsumerWidget {
                 final db = ref.read(appDatabaseProvider);
                 final auth = ref.read(authStateProvider).valueOrNull;
                 final householdId = auth?.householdId ?? 'local';
-                final now = DateTime.now();
-                final ym =
-                    '${now.year}-${now.month.toString().padLeft(2, '0')}';
+                final ym = ref.read(selectedMonthProvider).toString();
 
                 await db.into(db.reserveLinesTable).insert(
                   ReserveLinesTableCompanion.insert(
@@ -709,10 +708,11 @@ class _ReserveLinesTab extends ConsumerWidget {
                     source: const Value('manual'),
                   ),
                 );
+                ref.read(syncServiceProvider).triggerSync();
 
                 if (context.mounted) {
                   Navigator.pop(context);
-                  AppFeedback.showSuccess(context, 'Reserve line "$name" added!');
+                  AppFeedback.showSuccess(context, 'Reserve line "$name" added for $ym!');
                 }
               } catch (e) {
                 if (context.mounted) {
@@ -805,6 +805,7 @@ class _ReserveLinesTab extends ConsumerWidget {
                 name: Value(name),
                 amountPaise: Value((amount * 100).round()),
               ));
+              ref.read(syncServiceProvider).triggerSync();
 
               if (context.mounted) {
                 Navigator.pop(context);

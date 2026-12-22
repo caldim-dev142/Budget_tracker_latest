@@ -5,8 +5,10 @@
 
 import 'dart:convert';
 
+import 'budget_alerts.dart';
+
 /// Notification channels / switches.
-enum ReminderType { recurring, bill, card, receivable, monthClose }
+enum ReminderType { recurring, bill, card, receivable, monthClose, budget, weekly }
 
 class ReminderSettings {
   const ReminderSettings({
@@ -16,6 +18,8 @@ class ReminderSettings {
     this.cards = true,
     this.receivables = true,
     this.monthClose = true,
+    this.budgetAlerts = true,
+    this.weeklySummary = false,
     this.hour = 9,
     this.minute = 0,
     this.cardDueDays = const {},
@@ -28,6 +32,12 @@ class ReminderSettings {
   final bool cards;
   final bool receivables;
   final bool monthClose;
+
+  /// "Budget is 80% / 100% used" alerts. On by default.
+  final bool budgetAlerts;
+
+  /// A nudge every Sunday to look at the week. Off by default.
+  final bool weeklySummary;
   final int hour;
   final int minute;
 
@@ -42,6 +52,8 @@ class ReminderSettings {
         ReminderType.card => cards,
         ReminderType.receivable => receivables,
         ReminderType.monthClose => monthClose,
+        ReminderType.budget => budgetAlerts,
+        ReminderType.weekly => weeklySummary,
       };
 
   ReminderSettings copyWith({
@@ -51,6 +63,8 @@ class ReminderSettings {
     bool? cards,
     bool? receivables,
     bool? monthClose,
+    bool? budgetAlerts,
+    bool? weeklySummary,
     int? hour,
     int? minute,
     Map<String, int>? cardDueDays,
@@ -62,6 +76,8 @@ class ReminderSettings {
         cards: cards ?? this.cards,
         receivables: receivables ?? this.receivables,
         monthClose: monthClose ?? this.monthClose,
+        budgetAlerts: budgetAlerts ?? this.budgetAlerts,
+        weeklySummary: weeklySummary ?? this.weeklySummary,
         hour: hour ?? this.hour,
         minute: minute ?? this.minute,
         cardDueDays: cardDueDays ?? this.cardDueDays,
@@ -74,6 +90,8 @@ class ReminderSettings {
         'cards': cards,
         'receivables': receivables,
         'monthClose': monthClose,
+        'budgetAlerts': budgetAlerts,
+        'weeklySummary': weeklySummary,
         'hour': hour,
         'minute': minute,
         'cardDueDays': cardDueDays,
@@ -86,6 +104,8 @@ class ReminderSettings {
         cards: j['cards'] != false,
         receivables: j['receivables'] != false,
         monthClose: j['monthClose'] != false,
+        budgetAlerts: j['budgetAlerts'] != false,
+        weeklySummary: j['weeklySummary'] == true,
         hour: (j['hour'] is int && j['hour'] >= 0 && j['hour'] < 24) ? j['hour'] as int : 9,
         minute: (j['minute'] is int && j['minute'] >= 0 && j['minute'] < 60) ? j['minute'] as int : 0,
         cardDueDays: {
@@ -141,9 +161,12 @@ class DatedReminderInput {
 }
 
 class CardReminderInput {
-  const CardReminderInput({required this.id, required this.name});
+  const CardReminderInput({required this.id, required this.name, this.dueDay});
   final String id;
   final String name;
+
+  /// The day saved on the card itself (it syncs). Reminder settings are the fallback.
+  final int? dueDay;
 }
 
 /// One phone notification to schedule.
@@ -211,6 +234,7 @@ List<PlannedReminder> buildReminderPlan({
   List<DatedReminderInput> bills = const [],
   List<DatedReminderInput> receivables = const [],
   List<CardReminderInput> cards = const [],
+  List<BudgetAlertDue> budgetAlertsDue = const [],
   bool currentMonthClosed = false,
   Duration horizon = const Duration(days: 35),
   int maxReminders = 60,
@@ -299,8 +323,9 @@ List<PlannedReminder> buildReminderPlan({
 
   if (settings.isOn(ReminderType.card)) {
     for (final c in cards) {
-      final day = settings.cardDueDays[c.id];
-      if (day == null) continue;
+      final own = c.dueDay ?? 0;
+      final day = own > 0 ? own : settings.cardDueDays[c.id];
+      if (day == null || day <= 0) continue;
       for (var m = 0; m < 2; m++) {
         final y = now.year;
         final mo = now.month + m;
@@ -331,6 +356,41 @@ List<PlannedReminder> buildReminderPlan({
         body: 'Review and close the month to carry your balance forward',
         when: t,
         route: '/more',
+      ));
+    }
+  }
+
+  if (settings.isOn(ReminderType.budget)) {
+    for (final a in budgetAlertsDue) {
+      final cand = a.candidate;
+      final used = cand.level >= 100;
+      plan.add(PlannedReminder(
+        id: stableNotificationId('budget|${cand.key}'),
+        type: ReminderType.budget,
+        title: used ? '${cand.name} budget is used up' : '${cand.name} budget is ${cand.percent}% used',
+        body: '${_rupees(cand.spentPaise)} of ${_rupees(cand.budgetPaise)} spent this month',
+        when: a.when,
+        route: '/budget',
+      ));
+    }
+  }
+
+  // Every Sunday, a short nudge with no amounts (the next four Sundays).
+  if (settings.isOn(ReminderType.weekly)) {
+    final daysToSunday = (DateTime.sunday - now.weekday) % 7;
+    var added = 0;
+    for (var w = 0; w < 6 && added < 4; w++) {
+      final d = DateTime(now.year, now.month, now.day + daysToSunday + 7 * w);
+      final t = slot(d);
+      if (t == null) continue;
+      added++;
+      plan.add(PlannedReminder(
+        id: stableNotificationId(key(ReminderType.weekly, 'week', d)),
+        type: ReminderType.weekly,
+        title: 'Your weekly money check',
+        body: 'Take a minute to look at your week in CalBudget',
+        when: t,
+        route: '/dashboard',
       ));
     }
   }

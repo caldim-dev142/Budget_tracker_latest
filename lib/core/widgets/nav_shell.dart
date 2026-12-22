@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/widgets/pressable_scale.dart';
+import '../i18n/app_strings.dart';
 import '../../features/household/household_role.dart';
 
 /// Bottom navigation shell wrapping all main screens (doc 09).
 /// Tab order: Dashboard · Transactions · Budget · Reports · More
 /// Includes animated page transitions between tabs and Toshl-inspired tactile action sheet.
-class NavShell extends StatelessWidget {
+class NavShell extends ConsumerWidget {
   final Widget child;
 
   const NavShell({super.key, required this.child});
@@ -37,7 +38,8 @@ class NavShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(languageProvider);
     final location = GoRouterState.of(context).uri.toString();
     final selectedIndex = _indexForLocation(location);
     final cs = Theme.of(context).colorScheme;
@@ -66,13 +68,13 @@ class NavShell extends StatelessWidget {
         child: NavigationBar(
           selectedIndex: selectedIndex.clamp(0, _tabs.length - 1),
           onDestinationSelected: (i) => context.go(_tabs[i].path),
-          indicatorColor: const Color(0xFFE3EEFF),
+          indicatorColor: const Color(0xFFDDF3F0),
           destinations: _tabs
               .map(
                 (t) => NavigationDestination(
                   icon: Icon(t.icon, color: const Color(0xFF78909C)),
-                  selectedIcon: Icon(t.activeIcon, color: const Color(0xFF2F6FED)),
-                  label: t.label,
+                  selectedIcon: Icon(t.activeIcon, color: const Color(0xFF0F766E)),
+                  label: tr(lang, t.label),
                 ),
               )
               .toList(),

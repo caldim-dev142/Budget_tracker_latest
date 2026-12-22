@@ -18,6 +18,7 @@ import '../../dashboard/providers/dashboard_providers.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../providers/transactions_providers.dart';
 import '../../household/household_role.dart';
+import '../../auth/providers/auth_providers.dart';
 
 /// S4 — Transactions list (doc 09 S4).
 /// MonthSwitcher + segmented filter + grouped-by-day list + search + delete.
@@ -37,9 +38,82 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     super.dispose();
   }
 
+  void _clearSelection() => ref.read(selectedEntryIdsProvider.notifier).state = <String>{};
+
+  /// Ticks every entry of the open tab for this month. Not while searching, so
+  /// entries that are hidden by the search can never be picked by accident.
+  void _selectAll(int tab) {
+    if (ref.read(searchQueryProvider).isNotEmpty) {
+      AppFeedback.showWarning(context, 'Clear the search first to select all.');
+      return;
+    }
+    const kinds = <EntryKind?>[
+      null, EntryKind.income, EntryKind.saving, EntryKind.protection,
+      EntryKind.spending, EntryKind.adjustment,
+    ];
+    final ym = ref.read(selectedMonthProvider);
+    final list = ref.read(entriesStreamProvider((ym, kinds[tab]))).valueOrNull ?? const <EntriesTableData>[];
+    ref.read(selectedEntryIdsProvider.notifier).state = {for (final e in list) e.id};
+  }
+
+  Future<void> _deleteSelected() async {
+    if (!ref.read(householdRoleProvider).canEdit) {
+      AppFeedback.showWarning(context, 'You have view-only access to this household.');
+      return;
+    }
+    final ids = ref.read(selectedEntryIdsProvider);
+    if (ids.isEmpty) return;
+    final ym = ref.read(selectedMonthProvider);
+    final hh = ref.read(authStateProvider).valueOrNull?.householdId ?? 'local';
+    final open = await ref.read(appDatabaseProvider).snapshotDao.isMonthOpen(ym.toString(), householdId: hh);
+    if (!mounted) return;
+    if (!open) {
+      AppFeedback.showWarning(context, 'This month is closed. Re-open it from More before deleting entries.');
+      return;
+    }
+    final n = ids.length;
+    final ok = await AppFeedback.showConfirmDialog(
+      context,
+      title: n == 1 ? 'Delete entry' : 'Delete $n entries',
+      message: n == 1
+          ? 'Delete this entry? This cannot be undone.'
+          : 'Delete these $n entries? This cannot be undone.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (ok != true || !mounted) return;
+    final r = await deleteEntriesWithEffects(ref, ids);
+    if (!mounted) return;
+    _clearSelection();
+    if (r.failed == 0) {
+      AppFeedback.showSuccess(context, r.deleted == 1 ? 'Entry deleted.' : '${r.deleted} entries deleted.');
+    } else {
+      AppFeedback.showWarning(context, '${r.deleted} deleted, ${r.failed} could not be deleted.');
+    }
+  }
+
+  List<Widget> _selectionActions() => [
+        Builder(
+          builder: (ctx) => IconButton(
+            icon: const Icon(Icons.select_all_rounded),
+            tooltip: 'Select all',
+            onPressed: () => _selectAll(DefaultTabController.of(ctx).index),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline_rounded),
+          tooltip: 'Delete selected',
+          onPressed: _deleteSelected,
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final showSearch = ref.watch(showSearchProvider);
+    final selected = ref.watch(selectedEntryIdsProvider);
+    final selecting = selected.isNotEmpty;
+    // A different month shows different entries: drop the ticks.
+    ref.listen(selectedMonthProvider, (_, __) => _clearSelection());
     final cs = Theme.of(context).colorScheme;
 
     return DefaultTabController(
@@ -49,7 +123,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           elevation: 0,
           scrolledUnderElevation: 1,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          title: showSearch
+          leading: selecting
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Cancel selection',
+                  onPressed: _clearSelection,
+                )
+              : null,
+          title: selecting
+              ? Text('${selected.length} selected')
+              : showSearch
               ? TextField(
                   controller: _searchCtrl,
                   autofocus: true,
@@ -62,7 +145,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   },
                 )
               : const MonthSwitcher(),
-          actions: [
+          actions: selecting
+              ? _selectionActions()
+              : [
             IconButton(
               icon: Icon(showSearch ? Icons.close_rounded : Icons.search_rounded),
               onPressed: () {
@@ -73,6 +158,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 }
               },
               tooltip: 'Search',
+            ),
+            IconButton(
+              icon: const Icon(Icons.manage_search_rounded),
+              onPressed: () => context.push('/transactions/search'),
+              tooltip: 'Search all transactions with filters',
             ),
             Builder(
               builder: (ctx) => IconButton(
@@ -364,7 +454,17 @@ class _EntryTile extends ConsumerWidget {
         : (rawCatName.isNotEmpty ? rawCatName : 'Uncategorized');
 
     final iconColor = categoryIconColor(entry.kind);
-    final badgeBg = iconColor.withValues(alpha: 0.14);
+    final selecting = ref.watch(selectedEntryIdsProvider.select((s) => s.isNotEmpty));
+    final isSel = ref.watch(selectedEntryIdsProvider.select((s) => s.contains(entry.id)));
+    final badgeBg = iconColor.withValues(alpha: isSel ? 0.32 : 0.14);
+
+    void toggle() {
+      if (!ref.read(householdRoleProvider).canEdit) return;
+      final n = ref.read(selectedEntryIdsProvider.notifier);
+      final next = {...n.state};
+      if (!next.add(entry.id)) next.remove(entry.id);
+      n.state = next;
+    }
     // Use a neutral help-outline icon for orphaned/missing categories
     final iconData = categoryMissing && (entry.note == null || entry.note!.isEmpty)
         ? Icons.help_outline_rounded
@@ -383,7 +483,7 @@ class _EntryTile extends ConsumerWidget {
 
     return Dismissible(
       key: Key(entry.id),
-      direction: DismissDirection.endToStart,
+      direction: selecting ? DismissDirection.none : DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
@@ -420,13 +520,15 @@ class _EntryTile extends ConsumerWidget {
       },
       child: PressableScale(
         borderRadius: BorderRadius.circular(22),
-        onTap: () => context.push('/transactions/${entry.id}/edit'),
+        onTap: () => selecting ? toggle() : context.push('/transactions/${entry.id}/edit'),
+        onLongPress: toggle,
         child: Container(
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: 0.3),
+              color: isSel ? cs.primary : cs.outlineVariant.withValues(alpha: 0.3),
+              width: isSel ? 2 : 1,
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -439,7 +541,7 @@ class _EntryTile extends ConsumerWidget {
                   color: badgeBg,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(iconData, color: iconColor, size: 22),
+                child: Icon(isSel ? Icons.check_rounded : iconData, color: iconColor, size: 22),
               ),
               const SizedBox(width: 14),
               Expanded(

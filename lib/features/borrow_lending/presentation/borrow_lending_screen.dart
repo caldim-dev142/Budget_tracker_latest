@@ -140,14 +140,14 @@ class _SummaryHeader extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF1A237E), Color(0xFF283593)],
+              colors: [Color(0xFF0F766E), Color(0xFF0B3B4A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1A237E).withValues(alpha: 0.3),
+                color: const Color(0xFF0F766E).withValues(alpha: 0.3),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               )
@@ -493,6 +493,22 @@ class _ReceivableCard extends ConsumerWidget {
                     Text('Lent',
                         style: TextStyle(
                             color: cs.onSurfaceVariant, fontSize: 11)),
+                    const SizedBox(height: 6),
+                    _RepayPartButton(
+                      color: const Color(0xFF00897B),
+                      onTap: () => _showRepayPartDialog(
+                        context,
+                        ref,
+                        title: 'Returned part of it',
+                        who: item.personName,
+                        remainingPaise: item.amountPaise,
+                        confirmLabel: 'Save',
+                        run: (paise) => ref
+                            .read(appDatabaseProvider)
+                            .borrowLendDao
+                            .repayReceivablePart(item.id, paise),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -545,7 +561,7 @@ class _PlannedBillCard extends ConsumerWidget {
         direction: DismissDirection.startToEnd,
         background: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF5C6BC0),
+            color: const Color(0xFF0F766E),
             borderRadius: BorderRadius.circular(18),
           ),
           padding: const EdgeInsets.only(left: 20),
@@ -658,6 +674,22 @@ class _PlannedBillCard extends ConsumerWidget {
                     Text('Owed',
                         style: TextStyle(
                             color: cs.onSurfaceVariant, fontSize: 11)),
+                    const SizedBox(height: 6),
+                    _RepayPartButton(
+                      color: const Color(0xFFEF4444),
+                      onTap: () => _showRepayPartDialog(
+                        context,
+                        ref,
+                        title: 'Paid part of it',
+                        who: item.name,
+                        remainingPaise: item.amountPaise,
+                        confirmLabel: 'Save',
+                        run: (paise) => ref
+                            .read(appDatabaseProvider)
+                            .borrowLendDao
+                            .repayPlannedBillPart(item.id, paise),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -666,6 +698,105 @@ class _PlannedBillCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+// ─── Repay part ───────────────────────────────────────────────────────────────
+
+class _RepayPartButton extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _RepayPartButton({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text('Repay part',
+            style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 11)),
+      ),
+    );
+  }
+}
+
+/// Asks how much of the amount came back or was paid, then saves that part.
+/// What is left is shown on the card afterwards. Account balances are not changed.
+Future<void> _showRepayPartDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String title,
+  required String who,
+  required int remainingPaise,
+  required String confirmLabel,
+  required Future<void> Function(int paise) run,
+}) async {
+  final ctrl = TextEditingController();
+  String? error;
+  final paise = await showDialog<int>(
+    context: context,
+    builder: (dCtx) => StatefulBuilder(
+      builder: (dCtx, setState) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$who: still ${MoneyFormatter.format(Money(remainingPaise))} left.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [AppInputFormatters.positiveDecimal()],
+              decoration: InputDecoration(
+                labelText: 'Amount (₹)',
+                prefixText: '₹ ',
+                errorText: error,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final p = ((double.tryParse(ctrl.text) ?? 0) * 100).round();
+              if (p <= 0) {
+                setState(() => error = 'Enter an amount greater than 0');
+              } else if (p > remainingPaise) {
+                setState(() => error = 'More than what is left (${MoneyFormatter.format(Money(remainingPaise))})');
+              } else {
+                Navigator.pop(dCtx, p);
+              }
+            },
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ),
+  );
+  ctrl.dispose();
+  if (paise == null) return;
+  try {
+    await run(paise);
+    ref.read(syncServiceProvider).triggerSync();
+    if (context.mounted) {
+      final left = remainingPaise - paise;
+      AppFeedback.showSuccess(
+        context,
+        left == 0 ? '$who is fully settled' : 'Saved. ${MoneyFormatter.format(Money(left))} still left for $who',
+      );
+    }
+  } catch (e) {
+    if (context.mounted) AppFeedback.showError(context, 'Could not save the part', error: e);
   }
 }
 
@@ -754,7 +885,7 @@ class _HistoryBillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isPaid = item.isPaid;
-    final statusColor = isPaid ? const Color(0xFF5C6BC0) : const Color(0xFFEF4444);
+    final statusColor = isPaid ? const Color(0xFF0F766E) : const Color(0xFFEF4444);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

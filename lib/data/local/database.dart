@@ -60,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration {
@@ -115,6 +115,10 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(creditCardsTable, creditCardsTable.minPaymentPaise);
           await m.createTable(loansTable);
           await m.createTable(categoryRulesTable);
+        }
+        if (from < 7) {
+          // Schema v7: credit card payment due day (was kept on this phone only).
+          await m.addColumn(creditCardsTable, creditCardsTable.dueDay);
         }
         // Ensure 'local' bootstrap household has its system categories after any upgrade.
         // Auth household system cats are seeded by ensureUserHouseholdSeed() on login.

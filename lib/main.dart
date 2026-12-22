@@ -46,6 +46,8 @@ void setupErrorHooks({
 /// seed data, then launch app.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final startupWatch = Stopwatch()..start();
+  void mark(String step) => debugPrint('[startup] $step at ${startupWatch.elapsedMilliseconds} ms');
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -60,8 +62,13 @@ Future<void> main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
 
+  // Open the database while Firebase starts: they don't depend on each other,
+  // and doing them one after another keeps the first screen waiting longer.
+  final dbFuture = AppDatabase.open();
+
   // Firebase must be ready before Crashlytics is touched.
   await Firebase.initializeApp();
+  mark('firebase ready');
 
   // Disable Crashlytics collection in debug builds so dev crashes don't
   // pollute production crash data.
@@ -76,10 +83,14 @@ Future<void> main() async {
         FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
   );
 
-  final db = await AppDatabase.open();
+  final db = await dbFuture;
+  mark('database open');
   await AppInitService.seed(db);
+  mark('seed done');
   await db.accountDao.recalculateAllAccountBalances();
+  mark('balances recalculated');
 
+  mark('runApp');
   runApp(
     ProviderScope(
       overrides: [

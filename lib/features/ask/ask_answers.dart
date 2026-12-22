@@ -27,6 +27,37 @@ String? findCategory(String wanted, Iterable<String> names) {
   return best;
 }
 
+/// One account and what it holds now, in paise.
+class AccountBalance {
+  const AccountBalance(this.name, this.paise);
+  final String name;
+  final int paise;
+}
+
+/// Every name that the typed text fits: an exact name (ignoring case) alone,
+/// else every name with a word that is the typed word, its plural, or (four
+/// letters or more) starts with it, else the single closest name from
+/// [findCategory]. Empty if nothing fits. Sorted by name.
+List<String> findCategories(String wanted, Iterable<String> names) {
+  final w = wanted.trim().toLowerCase();
+  if (w.isEmpty) return const [];
+  for (final n in names) {
+    if (n.toLowerCase() == w) return [n];
+  }
+  final wordsOfWanted = w.split(RegExp(r'[^a-z0-9]+')).where((x) => x.length >= 3).toList();
+  final hits = <String>[];
+  for (final n in names) {
+    final tokens = n.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((x) => x.length >= 3);
+    final fits = wordsOfWanted.isNotEmpty &&
+        wordsOfWanted.every((ww) => tokens.any((t) =>
+            ww == t || t == '${ww}s' || ww == '${t}s' || (ww.length >= 4 && t.startsWith(ww))));
+    if (fits) hits.add(n);
+  }
+  if (hits.isNotEmpty) return hits..sort();
+  final one = findCategory(wanted, names);
+  return one == null ? const [] : [one];
+}
+
 class AskAnswers {
   AskAnswers._();
 
@@ -48,8 +79,8 @@ class AskAnswers {
       ...cur.spendByCategory.keys,
       if (previous != null) ...previous.spendByCategory.keys,
     };
-    final name = findCategory(category, names);
-    if (name == null) {
+    final matches = findCategories(category, names);
+    if (matches.isEmpty) {
       return InsightReport(title: title, lines: [
         InsightLine(
           text: 'I could not find a category called "$category" in '
@@ -59,11 +90,16 @@ class AskAnswers {
       ]);
     }
 
-    final spent = cur.spendByCategory[name] ?? 0;
+    int sum(MonthFigures f) =>
+        matches.fold<int>(0, (t, n) => t + (f.spendByCategory[n] ?? 0));
+    final spent = sum(cur);
+    final label = matches.length == 1 ? matches.first : 'categories matching "$category"';
     if (spent <= 0) {
       return InsightReport(title: title, lines: [
         InsightLine(
-          text: 'You have not spent anything on $name in ${cur.label}.',
+          text: matches.length == 1
+              ? 'You have not spent anything on $label in ${cur.label}.'
+              : 'You have not spent anything in the $label in ${cur.label}.',
           tone: InsightTone.info,
         ),
       ]);
@@ -76,16 +112,29 @@ class AskAnswers {
         ? ', which is ${b.p(share)} of your spending'
         : '';
     lines.add(b.build(
-      'You spent ${b.m(spent)} on $name in ${cur.label}$shareText.',
+      matches.length == 1
+          ? 'You spent ${b.m(spent)} on $label in ${cur.label}$shareText.'
+          : 'You spent ${b.m(spent)} in the $label in ${cur.label}$shareText.',
       InsightTone.info,
     ));
 
+    if (matches.length > 1) {
+      final parts = matches
+          .where((n) => (cur.spendByCategory[n] ?? 0) > 0)
+          .toList()
+        ..sort((a, z) => (cur.spendByCategory[z] ?? 0).compareTo(cur.spendByCategory[a] ?? 0));
+      for (final n in parts.take(5)) {
+        final d = LineBuilder();
+        lines.add(d.build('$n: ${d.m(cur.spendByCategory[n] ?? 0)}.', InsightTone.info));
+      }
+    }
+
     if (previous != null) {
-      final before = previous.spendByCategory[name] ?? 0;
+      final before = sum(previous);
       final c = LineBuilder();
       if (before <= 0) {
         lines.add(c.build(
-          'You spent nothing on $name in ${previous.label}.',
+          'You spent nothing on $label in ${previous.label}.',
           InsightTone.info,
         ));
       } else if (spent == before) {
@@ -102,6 +151,143 @@ class AskAnswers {
           spent > before ? InsightTone.watch : InsightTone.good,
         ));
       }
+    }
+    return InsightReport(title: title, lines: lines);
+  }
+
+  /// Everything spent in the month, in one sentence plus a comparison.
+  static InsightReport totalSpend(MonthFigures cur, {MonthFigures? previous}) {
+    const title = 'Total spending';
+    if (!cur.hasActivity) {
+      return InsightReport(title: title, lines: [
+        InsightLine(
+          text: 'There are no entries for ${cur.label} yet.',
+          tone: InsightTone.info,
+        ),
+      ]);
+    }
+    final spent = cur.spendingPaise;
+    if (spent <= 0) {
+      return InsightReport(title: title, lines: [
+        InsightLine(
+          text: 'You have not spent anything in ${cur.label} yet.',
+          tone: InsightTone.info,
+        ),
+      ]);
+    }
+    final lines = <InsightLine>[];
+    final b = LineBuilder();
+    final sofar = cur.isPartial ? ' so far' : '';
+    lines.add(b.build(
+      'You spent ${b.m(spent)} in ${cur.label}$sofar.',
+      InsightTone.info,
+    ));
+    if (cur.incomePaise > 0) {
+      final d = LineBuilder();
+      lines.add(d.build(
+        'That is ${d.p(_pct(spent, cur.incomePaise))} of your income.',
+        InsightTone.info,
+      ));
+    }
+    if (previous != null && previous.spendingPaise > 0) {
+      final before = previous.spendingPaise;
+      final c = LineBuilder();
+      if (spent == before) {
+        lines.add(c.build(
+          'That is the same as ${previous.label} (${c.m(before)}).',
+          InsightTone.info,
+        ));
+      } else {
+        final word = spent > before ? 'more' : 'less';
+        lines.add(c.build(
+          'That is ${c.m((spent - before).abs())} $word than ${previous.label} '
+          '(${c.m(before)}).',
+          spent > before ? InsightTone.watch : InsightTone.good,
+        ));
+      }
+    }
+    return InsightReport(title: title, lines: lines);
+  }
+
+  /// What went into Saving (and Protection) in the month.
+  static InsightReport totalSaved(MonthFigures cur, {MonthFigures? previous}) {
+    const title = 'Saved this month';
+    if (!cur.hasActivity) {
+      return InsightReport(title: title, lines: [
+        InsightLine(
+          text: 'There are no entries for ${cur.label} yet.',
+          tone: InsightTone.info,
+        ),
+      ]);
+    }
+    final saved = cur.savingPaise;
+    final prot = cur.protectionPaise;
+    if (saved <= 0 && prot <= 0) {
+      return InsightReport(title: title, lines: [
+        InsightLine(
+          text: 'You have not put anything into Saving or Protection in '
+              '${cur.label} yet.',
+          tone: InsightTone.info,
+        ),
+      ]);
+    }
+    final lines = <InsightLine>[];
+    final b = LineBuilder();
+    lines.add(saved > 0
+        ? b.build('You put ${b.m(saved)} into Saving in ${cur.label}.', InsightTone.good)
+        : b.build('You have not put anything into Saving in ${cur.label}.', InsightTone.info));
+    if (prot > 0) {
+      final d = LineBuilder();
+      lines.add(d.build('You also put ${d.m(prot)} into Protection.', InsightTone.good));
+    }
+    if (previous != null && previous.savingPaise > 0 && saved > 0) {
+      final before = previous.savingPaise;
+      final c = LineBuilder();
+      if (saved == before) {
+        lines.add(c.build(
+            'Saving is the same as ${previous.label} (${c.m(before)}).', InsightTone.info));
+      } else {
+        final word = saved > before ? 'more' : 'less';
+        lines.add(c.build(
+          'Saving is ${c.m((saved - before).abs())} $word than ${previous.label} '
+          '(${c.m(before)}).',
+          InsightTone.info,
+        ));
+      }
+    }
+    return InsightReport(title: title, lines: lines);
+  }
+
+  /// What each account holds today, and the total.
+  static InsightReport accountBalances(List<AccountBalance> accounts) {
+    const title = 'Account balances';
+    if (accounts.isEmpty) {
+      return InsightReport(title: title, lines: [
+        InsightLine(
+          text: 'You have not added any accounts yet. You can add one under '
+              'More, then Accounts.',
+          tone: InsightTone.info,
+        ),
+      ]);
+    }
+    final sorted = [...accounts]..sort((a, b) => b.paise.compareTo(a.paise));
+    final total = sorted.fold<int>(0, (t, a) => t + a.paise);
+    final lines = <InsightLine>[];
+    final b = LineBuilder();
+    lines.add(total < 0
+        ? b.build('Your accounts are ${b.m(total)} below zero in total.', InsightTone.watch)
+        : b.build('You have ${b.m(total)} across your accounts in total.', InsightTone.info));
+    for (final a in sorted.take(6)) {
+      final d = LineBuilder();
+      lines.add(a.paise < 0
+          ? d.build('${a.name} is ${d.m(a.paise)} below zero.', InsightTone.watch)
+          : d.build('${a.name}: ${d.m(a.paise)}.', InsightTone.info));
+    }
+    if (sorted.length > 6) {
+      lines.add(InsightLine(
+        text: 'There are more accounts. Open Accounts to see them all.',
+        tone: InsightTone.info,
+      ));
     }
     return InsightReport(title: title, lines: lines);
   }

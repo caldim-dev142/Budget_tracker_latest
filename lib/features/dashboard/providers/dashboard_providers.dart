@@ -83,6 +83,7 @@ final dashboardProvider =
       db.categoriesTable,
       db.budgetsTable,
       db.monthSnapshotsTable,
+      db.reserveLinesTable,
     },
   ).watch().asyncMap((_) async {
     final entries = await db.entryDao.getMonth(ym.toString(), householdId: householdId);
@@ -169,8 +170,18 @@ final dashboardProvider =
     for (final f in funds) {
       fundReservesPaise += f.openingReservePaise;
     }
-    // B3: Total Reserve pool includes sinking funds opening reserves + CC outstanding - return awaited (Excel Annexure!E18)
-    final reservesSetAsidePaise = fundReservesPaise + ccOutstandingPaise - returnAwaitedPaise;
+    final reserveLines = await (db.select(db.reserveLinesTable)
+          ..where((r) =>
+              r.householdId.equals(householdId) &
+              r.yearMonth.equals(ym.toString())))
+        .get();
+    final int manualReservesPaise =
+        reserveLines.fold<int>(0, (s, r) => s + r.amountPaise);
+    // B3: Total Reserve pool includes sinking funds opening reserves + manual reserve lines + CC outstanding - return awaited
+    final reservesSetAsidePaise = fundReservesPaise +
+        manualReservesPaise +
+        ccOutstandingPaise -
+        returnAwaitedPaise;
 
     final budgets = await (db.select(db.budgetsTable)..where((b) {
       final cond = b.yearMonth.equals(ym.toString()) & b.householdId.equals(householdId);

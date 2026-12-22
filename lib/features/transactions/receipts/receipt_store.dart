@@ -32,6 +32,16 @@ class ReceiptStore {
     return File('${d.path}${Platform.pathSeparator}${safeName(entryId)}.jpg');
   }
 
+  /// Every receipt photo on this device (used by the backup file).
+  Future<List<File>> allFiles() async {
+    final d = await _dir();
+    final out = <File>[];
+    await for (final e in d.list()) {
+      if (e is File && e.uri.pathSegments.last.endsWith('.jpg')) out.add(e);
+    }
+    return out;
+  }
+
   /// The receipt file for [entryId], or null when there is none.
   Future<File?> find(String entryId) async {
     final f = await _fileFor(entryId);

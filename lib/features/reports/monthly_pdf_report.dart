@@ -41,11 +41,11 @@ class MonthlyReportData {
   final List<List<String>> cards;
 }
 
-const _brand = PdfColor.fromInt(0xFF2F6FED);
-const _ink = PdfColor.fromInt(0xFF14223A);
-const _muted = PdfColor.fromInt(0xFF54657F);
-const _line = PdfColor.fromInt(0xFFD6E4F5);
-const _tint = PdfColor.fromInt(0xFFE3EEFF);
+const _brand = PdfColor.fromInt(0xFF0F766E);
+const _ink = PdfColor.fromInt(0xFF14141A);
+const _muted = PdfColor.fromInt(0xFF5C5C57);
+const _line = PdfColor.fromInt(0xFFE4E2DB);
+const _tint = PdfColor.fromInt(0xFFDDF3F0);
 
 Future<Uint8List> buildMonthlyReportPdf(
   MonthlyReportData d, {

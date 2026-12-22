@@ -18,10 +18,12 @@ import '../providers/transactions_providers.dart';
 import 'csv_import_parser.dart';
 import 'csv_import_service.dart';
 import 'statement_categorizer.dart';
+import 'statement_hints.dart';
 import 'statement_reader.dart';
 import 'pdf_statement_parser.dart';
 import 'pdf_text_extractor.dart';
 import '../../household/household_role.dart';
+import '../../recurring/presentation/recurring_rule_editor.dart';
 import '../../../core/theme/app_reveal.dart';
 
 const _maxFileBytes = 10 * 1024 * 1024; // 10 MB
@@ -306,7 +308,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       }
       final service = ref.read(csvImportServiceProvider);
       _fallback = await service.loadCategorizer(_householdId);
-      final preview = await service.annotate(mapped, householdId: _householdId, matcher: matcher, fallback: _fallback);
+      final preview = await service.annotate(mapped, householdId: _householdId, matcher: matcher, fallback: _fallback, accountId: _accountId);
+      _applyHintDefaults(preview);
       if (!mounted) return;
       setState(() {
         _preview = preview;
@@ -317,6 +320,147 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       setState(() => _busy = false);
       AppFeedback.showError(context, 'Could not read the rows', error: e);
     }
+  }
+
+  /// First active category of [kind] (Saving / Protection), or null when the
+  /// user has none yet.
+  String? _firstCatId(EntryKind kind) {
+    final list = ref.read(activeCategoriesProvider(kind)).valueOrNull;
+    return (list == null || list.isEmpty) ? null : list.first.id;
+  }
+
+  /// Pre-selects Saving / Protection for rows whose text says SIP or
+  /// insurance. The user's own rules and learned merchants always win, and the
+  /// choice is visible on the row (and changeable) before importing.
+  void _applyHintDefaults(List<PreviewRow> preview) {
+    final saving = _firstCatId(EntryKind.saving);
+    final protection = _firstCatId(EntryKind.protection);
+    for (final p in preview) {
+      if (!p.row.isValid || p.row.kind != 'spending') continue;
+      if (p.categorySource == 'rule' || p.categorySource == 'learned') continue;
+      final h = p.hint?.hint;
+      if (h == StatementHint.saving && saving != null) p.setType('saving');
+      if (h == StatementHint.protection && protection != null) p.setType('protection');
+    }
+  }
+
+  /// Bottom sheet to choose what a row is: spending / saving / protection /
+  /// lent, or income / borrowed.
+  Future<void> _pickType(PreviewRow p) async {
+    final isDebit = p.row.kind == 'spending';
+    final hasSaving = _firstCatId(EntryKind.saving) != null;
+    final hasProtection = _firstCatId(EntryKind.protection) != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isDebit) ...[
+              ListTile(
+                leading: const Icon(Icons.shopping_bag_outlined),
+                title: const Text('Spending'),
+                onTap: () => Navigator.pop(ctx, 'spending'),
+              ),
+              ListTile(
+                enabled: hasSaving,
+                leading: const Icon(Icons.savings_outlined),
+                title: const Text('Saving'),
+                subtitle: hasSaving ? null : const Text('Add a Saving category first (More > Categories)'),
+                onTap: hasSaving ? () => Navigator.pop(ctx, 'saving') : null,
+              ),
+              ListTile(
+                enabled: hasProtection,
+                leading: const Icon(Icons.shield_outlined),
+                title: const Text('Protection (insurance)'),
+                subtitle: hasProtection ? null : const Text('Add a Protection category first (More > Categories)'),
+                onTap: hasProtection ? () => Navigator.pop(ctx, 'protection') : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.north_east_rounded),
+                title: const Text('Lent to someone…'),
+                subtitle: const Text('Saved in Borrow & Lending'),
+                onTap: () => Navigator.pop(ctx, 'lend'),
+              ),
+            ] else ...[
+              ListTile(
+                leading: const Icon(Icons.south_west_rounded),
+                title: const Text('Income'),
+                onTap: () => Navigator.pop(ctx, 'income'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.handshake_outlined),
+                title: const Text('Borrowed from someone…'),
+                subtitle: const Text('Saved in Borrow & Lending'),
+                onTap: () => Navigator.pop(ctx, 'borrow'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'lend' || choice == 'borrow') {
+      final name = await _askPerson(isLend: choice == 'lend', initial: p.person);
+      if (name == null || !mounted) return;
+      setState(() => p.setPerson(name));
+      return;
+    }
+    setState(() => p.setType(choice));
+  }
+
+  Future<String?> _askPerson({required bool isLend, String? initial}) async {
+    final ctrl = TextEditingController(text: initial ?? '');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isLend ? 'Who did you lend to?' : 'Who did you borrow from?'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Person name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final v = ctrl.text.trim();
+              if (v.isEmpty) return;
+              Navigator.pop(ctx, v);
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    // Not at once: the dialog is still animating out and still listens to it.
+    Future<void>.delayed(const Duration(milliseconds: 500), ctrl.dispose);
+    return name;
+  }
+
+  /// Opens the normal recurring-payment editor filled in from the latest
+  /// occurrence of this payment in the statement.
+  Future<void> _makeRecurring(PreviewRow p, Map<String, String> catNames) async {
+    final r = p.repeat;
+    if (r == null || !p.usesRules) return;
+    final isIncome = p.row.kind == 'income';
+    final catId = p.ruleCategoryId ?? (isIncome ? _incomeCat : _spendingCat);
+    final desc = p.row.description.trim();
+    await openRecurringRuleEditor(
+      context,
+      prefill: RecurringPrefill(
+        kind: isIncome ? 'income' : 'spending',
+        categoryId: catId,
+        categoryName: catId == null ? null : catNames[catId],
+        amountPaise: r.latestAmountPaise,
+        note: desc.isEmpty ? null : (desc.length > 60 ? desc.substring(0, 60) : desc),
+        fromEntryDate: r.latestDate,
+        accountId: _accountId,
+      ),
+    );
   }
 
   Future<void> _import() async {
@@ -331,13 +475,23 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       AppFeedback.showWarning(context, 'No rows selected.');
       return;
     }
-    final out = selected.where((p) => p.row.kind == 'spending').fold<int>(0, (s, p) => s + p.row.amountPaise);
-    final inn = selected.where((p) => p.row.kind == 'income').fold<int>(0, (s, p) => s + p.row.amountPaise);
+    int sum(bool Function(PreviewRow) test) =>
+        selected.where(test).fold<int>(0, (s, p) => s + p.row.amountPaise);
+    final out = sum((p) => p.person == null && p.effectiveKind == 'spending');
+    final inn = sum((p) => p.person == null && p.effectiveKind == 'income');
+    final sav = sum((p) => p.person == null && p.effectiveKind == 'saving');
+    final prot = sum((p) => p.person == null && p.effectiveKind == 'protection');
+    final lent = sum((p) => p.isLend);
+    final borrowed = sum((p) => p.isBorrow);
     final ok = await AppFeedback.showConfirmDialog(
       context,
       title: 'Import ${selected.length} transactions?',
       message: 'Expenses: ${MoneyFormatter.format(Money(out))}\n'
-          'Income: ${MoneyFormatter.format(Money(inn))}\n\n'
+          '${sav > 0 ? 'Saving: ${MoneyFormatter.format(Money(sav))}\n' : ''}'
+          '${prot > 0 ? 'Protection: ${MoneyFormatter.format(Money(prot))}\n' : ''}'
+          '${lent > 0 ? 'Lent: ${MoneyFormatter.format(Money(lent))}\n' : ''}'
+          'Income: ${MoneyFormatter.format(Money(inn))}\n'
+          '${borrowed > 0 ? 'Borrowed: ${MoneyFormatter.format(Money(borrowed))}\n' : ''}\n'
           'Check these totals against your statement before importing.',
       confirmLabel: 'Import',
       isDestructive: false,
@@ -352,6 +506,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             userId: _userId,
             spendingCategoryId: _spendingCat!,
             incomeCategoryId: _incomeCat!,
+            savingCategoryId: _firstCatId(EntryKind.saving),
+            protectionCategoryId: _firstCatId(EntryKind.protection),
             accountId: _accountId,
           );
       ref.read(syncServiceProvider).triggerSync();
@@ -662,12 +818,16 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     final invalid = preview.where((p) => !p.row.isValid).length;
     final dups = preview.where((p) => p.row.isValid && p.duplicate != DuplicateLevel.none).length;
     final closed = preview.where((p) => p.row.isValid && p.monthClosed).length;
+    final transfers = preview.where((p) => p.row.isValid && p.hint?.hint == StatementHint.transfer).length;
     final ready = preview.where((p) => p.include && p.importable).length;
     final byRule = preview.where((p) => p.importable && p.ruleCategoryId != null).length;
     final catNames = {
       for (final c in ref.watch(activeCategoriesProvider(EntryKind.spending)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
       for (final c in ref.watch(activeCategoriesProvider(EntryKind.income)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
+      for (final c in ref.watch(activeCategoriesProvider(EntryKind.saving)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
+      for (final c in ref.watch(activeCategoriesProvider(EntryKind.protection)).valueOrNull ?? const <CategoriesTableData>[]) c.id: c.name,
     };
+    final repeating = preview.where((p) => p.row.isValid && p.repeat != null).length;
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -684,6 +844,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                 if (dups > 0) Chip(label: Text('$dups possible duplicates')),
                 if (invalid > 0) Chip(label: Text('$invalid invalid')),
                 if (closed > 0) Chip(label: Text('$closed in closed months')),
+                if (transfers > 0) Chip(label: Text('$transfers look like transfers (not ticked)')),
+                if (repeating > 0) Chip(label: Text('$repeating repeat every month')),
                 if (byRule > 0) Chip(avatar: const Icon(Icons.auto_awesome_rounded, size: 16), label: Text('$byRule categorised by rules')),
                 Text(
                   'Long-press a row to make a rule from its description.',
@@ -700,13 +862,25 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
           if (p.monthClosed) 'Month is closed',
           if (p.duplicate == DuplicateLevel.exact) 'Already recorded',
           if (p.duplicate == DuplicateLevel.inFile) 'Repeated in this file',
-          if (p.duplicate == DuplicateLevel.possible) 'Possible duplicate (same day & amount)',
+          if (p.duplicate == DuplicateLevel.possible) 'Possible duplicate',
+          if (p.duplicate != DuplicateLevel.none && p.duplicate != DuplicateLevel.inFile && p.matchDate != null)
+            'matches your entry on ${p.matchDate!.day}/${p.matchDate!.month}${(p.matchNote ?? '').isEmpty ? '' : ': ${p.matchNote}'}',
+          if (p.hint != null) p.hint!.label,
         ];
         final isIncome = r.kind == 'income';
         final dateText = r.date == null ? '—' : '${r.date!.day}/${r.date!.month}/${r.date!.year}';
-        final catId = p.ruleCategoryId ?? (isIncome ? _incomeCat : _spendingCat);
+        final String? catId;
+        if (p.person != null) {
+          catId = null;
+        } else if (p.kindOverride == 'saving') {
+          catId = _firstCatId(EntryKind.saving);
+        } else if (p.kindOverride == 'protection') {
+          catId = _firstCatId(EntryKind.protection);
+        } else {
+          catId = p.ruleCategoryId ?? (isIncome ? _incomeCat : _spendingCat);
+        }
         final catText = catId == null ? '' : ' · ${catNames[catId] ?? 'Category'}${p.ruleCategoryId != null ? p.sourceLabel : ''}';
-        return GestureDetector(
+        final tile = GestureDetector(
           onLongPress: r.isValid && r.kind != null ? () => _ruleFromRow(p) : null,
           child: CheckboxListTile(
             key: ValueKey(r.line),
@@ -740,6 +914,37 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                   )
                 : null,
           ),
+        );
+        if (!r.isValid || r.kind == null) return tile;
+        final canRecur = p.repeat != null && p.usesRules;
+        return Column(
+          key: ValueKey('row-${r.line}'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            tile,
+            Padding(
+              padding: const EdgeInsets.only(left: 56, right: 12, bottom: 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 0,
+                children: [
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.swap_horiz_rounded, size: 16),
+                    label: Text(p.typeLabel),
+                    onPressed: p.importable ? () => _pickType(p) : null,
+                  ),
+                  if (p.repeat != null)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.repeat_rounded, size: 16),
+                      label: Text('Repeats monthly (${p.repeat!.months} months)${canRecur ? ' · make recurring' : ''}'),
+                      onPressed: canRecur && p.importable ? () => _makeRecurring(p, catNames) : null,
+                    ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );

@@ -302,11 +302,19 @@ class AuthStateNotifier extends StateNotifier<AsyncValue<AuthState>> {
           return;
         }
 
-        final email = await SecureStore.read('auth_email');
-        final displayName = await SecureStore.read('auth_name');
-        final userId = await SecureStore.read('auth_user_id');
-        final householdId = await SecureStore.read('auth_household_id');
-        final hasCompletedOnboarding = (await SecureStore.read('has_completed_onboarding')) == 'true';
+        // Independent reads: do them together instead of one after another.
+        final stored = await Future.wait<String?>([
+          SecureStore.read('auth_email'),
+          SecureStore.read('auth_name'),
+          SecureStore.read('auth_user_id'),
+          SecureStore.read('auth_household_id'),
+          SecureStore.read('has_completed_onboarding'),
+        ]);
+        final email = stored[0];
+        final displayName = stored[1];
+        final userId = stored[2];
+        final householdId = stored[3];
+        final hasCompletedOnboarding = stored[4] == 'true';
 
         if (email != null && userId != null && householdId != null) {
           _ref.read(tokenProvider.notifier).state = token;

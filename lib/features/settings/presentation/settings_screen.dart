@@ -19,6 +19,7 @@ import '../../../core/services/sync_service.dart';
 import '../../../core/security/app_lock_service.dart';
 import '../../../core/constants/legal_constants.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/i18n/app_strings.dart';
 final householdNameProvider = StateProvider<String>((ref) => 'Smith Family');
 
 /// S18 — Settings / Profile / Household (doc 09 S18).
@@ -28,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final language = ref.watch(languageProvider);
     final authState = ref.watch(authStateNotifierProvider).valueOrNull;
     final lockEnabled = ref.watch(appLockEnabledProvider);
     final selectedTzId = ref.watch(selectedTimezoneIdProvider);
@@ -119,6 +121,14 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           _SettingsTile(
+            icon: Icons.translate_rounded,
+            title: tr(language, 'Language'),
+            subtitle: '${language.nativeName} (${language.englishName})',
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _showLanguagePicker(context, ref, language),
+          ),
+          const SizedBox(height: 6),
+          _SettingsTile(
             icon: Icons.schedule_outlined,
             title: 'Timezone',
             subtitle: kTimezones.firstWhere((tz) => tz.id == selectedTzId, orElse: () => kTimezones.first).label,
@@ -165,19 +175,18 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Export as CSV',
             onTap: () => _exportToCsv(context, ref),
           ),
-          const SizedBox(height: 6),
-          _SettingsTile(
-            icon: Icons.sync_outlined,
-            title: 'Force Sync',
-            subtitle: _backupStatusLabel(ref),
-            onTap: () => _forceSync(context, ref),
-          ),
-          // Backup state must be visible WITHOUT tapping anything. A user whose
-          // sync has quietly been failing needs to see it before they decide to
-          // reinstall the app.
-          const _BackupStatusBanner(),
-
           if (kDebugMode) ...[
+            const SizedBox(height: 6),
+            _SettingsTile(
+              icon: Icons.sync_outlined,
+              title: 'Force Sync',
+              subtitle: _backupStatusLabel(ref),
+              onTap: () => _forceSync(context, ref),
+            ),
+            // Backup state must be visible in debug builds without tapping
+            // anything so developers/QA catch sync issues immediately.
+            const _BackupStatusBanner(),
+
             // Server Connection
             const SizedBox(height: 12),
             const _SectionHeader('Server Connection'),
@@ -415,132 +424,14 @@ class SettingsScreen extends ConsumerWidget {
   void _showCategoriesDialog(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Consumer(
-          builder: (context, ref, child) {
-            final db = ref.watch(appDatabaseProvider);
-            return FutureBuilder<List<CategoriesTableData>>(
-              future: (db.select(db.categoriesTable)
-                    ..where((c) => c.archivedAt.isNull()))
-                  .get(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final cats = snapshot.data!;
-                return Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Household Categories',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Add category',
-                            icon: const Icon(Icons.add_rounded),
-                            onPressed: () => _showAddCategoryDialog(context, ref),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: cats.length,
-                        itemBuilder: (context, i) {
-                          final c = cats[i];
-                          final isSystem = c.isSystem;
-                          return ListTile(
-                            title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            subtitle: Text('${c.kind.toUpperCase()} ${c.needOrWant != null ? "• ${c.needOrWant}" : ""}'),
-                            leading: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: categoryIconColor(c.kind).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                categoryIcon(c.name, c.kind, c.groupCode),
-                                color: categoryIconColor(c.kind),
-                                size: 20,
-                              ),
-                            ),
-                            trailing: !isSystem
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'Edit category',
-                                        icon: const Icon(Icons.edit_outlined, size: 20),
-                                        onPressed: () => _showEditCategoryDialog(context, ref, c),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Delete category',
-                                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
-                                        onPressed: () async {
-                                          final confirm = await AppFeedback.showConfirmDialog(
-                                            context,
-                                            title: 'Delete Category',
-                                            message: 'Delete custom category "${c.name}"?',
-                                            confirmLabel: 'Delete',
-                                            isDestructive: true,
-                                          );
-                                          if (confirm == true) {
-                                            try {
-                                              // Archive locally (matches server behavior: the category is
-                                              // archived, never hard-deleted, so historical entries that
-                                              // still reference it via categoryId keep resolving correctly
-                                              // instead of crashing on a missing category lookup).
-                                              await db.syncQueueDao.enqueueDeletion(entity: 'category', entityId: c.id);
-                                              await db.categoryDao.softArchive(c.id);
-                                              ref.read(syncServiceProvider).triggerSync();
-                                              if (context.mounted) {
-                                                Navigator.pop(context);
-                                                AppFeedback.showSuccess(context, 'Category "${c.name}" deleted.');
-                                              }
-                                            } catch (e) {
-                                              if (context.mounted) {
-                                                AppFeedback.showError(context, 'Failed to delete category', error: e);
-                                              }
-                                            }
-                                          }
-                                        },
-                                      ),
-                                    ],
-                                  )
-                                : null,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        );
-      },
+      builder: (_) => _ManageCategoriesSheet(
+        onAddCategory: () => _showAddCategoryDialog(context, ref),
+        onEditCategory: (cat) => _showEditCategoryDialog(context, ref, cat),
+      ),
     );
   }
 
@@ -1273,6 +1164,40 @@ class SettingsScreen extends ConsumerWidget {
         ThemeMode.system => 'System default',
       };
 
+  void _showLanguagePicker(BuildContext context, WidgetRef ref, AppLanguage current) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final l in AppLanguage.values)
+              ListTile(
+                title: Text(l.nativeName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(l.englishName),
+                trailing: l == current ? Icon(Icons.check_rounded, color: Theme.of(context).colorScheme.primary) : null,
+                onTap: () {
+                  ref.read(languageProvider.notifier).set(l);
+                  Navigator.pop(context);
+                },
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Text(
+                'Main screens are translated. Other screens stay in English for now.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showThemePicker(BuildContext context, WidgetRef ref, ThemeMode current) {
     showModalBottomSheet(
       context: context,
@@ -1593,6 +1518,9 @@ class _ManageHouseholdDialog extends StatefulWidget {
 class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
   bool _loading = true;
   Map<String, dynamic>? _household;
+  // True when the phone says it belongs to a household but the server could not
+  // be reached or did not answer. That is a loading problem, not "no household".
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -1601,22 +1529,33 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
   }
 
   Future<void> _loadHousehold() async {
-    setState(() => _loading = true);
-    try {
-      final details = await widget.ref
-          .read(authStateNotifierProvider.notifier)
-          .fetchHouseholdDetails();
-      if (mounted) {
-        setState(() {
-          _household = details;
-          _loading = false;
-        });
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    Map<String, dynamic>? details;
+    // The first request right after sign-in can fail while the session token
+    // refreshes, so try a few times before giving up.
+    for (var attempt = 0; attempt < 3 && details == null; attempt++) {
+      try {
+        details = await widget.ref
+            .read(authStateNotifierProvider.notifier)
+            .fetchHouseholdDetails();
+      } catch (_) {
+        details = null;
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _loading = false);
+      if (details == null && attempt < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!mounted) return;
       }
     }
+    if (!mounted) return;
+    final localId = widget.ref.read(authStateProvider).valueOrNull?.householdId;
+    setState(() {
+      _household = details;
+      _loadFailed = details == null && localId != null && localId.isNotEmpty;
+      _loading = false;
+    });
   }
 
   Future<void> _handleCreateHousehold() async {
@@ -2056,6 +1995,35 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
+                    : _loadFailed
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.cloud_off_rounded, size: 48, color: cs.outline),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Could not load your household',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Check your internet connection and try again. Your household and data are safe.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(
+                                    onPressed: _loadHousehold,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: const Text('Try again'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
                     : householdId == null || householdId.isEmpty
                         ? Center(
                             child: Padding(
@@ -2273,6 +2241,258 @@ class _ManageHouseholdDialogState extends State<_ManageHouseholdDialog> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ManageCategoriesSheet extends ConsumerStatefulWidget {
+  final VoidCallback onAddCategory;
+  final void Function(CategoriesTableData cat) onEditCategory;
+
+  const _ManageCategoriesSheet({
+    required this.onAddCategory,
+    required this.onEditCategory,
+  });
+
+  @override
+  ConsumerState<_ManageCategoriesSheet> createState() =>
+      _ManageCategoriesSheetState();
+}
+
+class _ManageCategoriesSheetState extends ConsumerState<_ManageCategoriesSheet> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  Stream<List<CategoriesTableData>>? _catsStream;
+  AppDatabase? _lastDb;
+  String? _lastHouseholdId;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _ensureStream(AppDatabase db, String? householdId) {
+    if (_catsStream == null ||
+        !identical(db, _lastDb) ||
+        householdId != _lastHouseholdId) {
+      _lastDb = db;
+      _lastHouseholdId = householdId;
+      _catsStream = db.categoryDao.watchAll(householdId: householdId);
+    }
+  }
+
+  List<CategoriesTableData> _filterCategories(List<CategoriesTableData> cats) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return cats;
+    return cats.where((c) {
+      return c.name.toLowerCase().contains(q) ||
+          c.kind.toLowerCase().contains(q) ||
+          (c.groupCode?.toLowerCase().contains(q) ?? false) ||
+          (c.needOrWant?.toLowerCase().contains(q) ?? false);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = ref.watch(appDatabaseProvider);
+    final householdId = ref.watch(authStateNotifierProvider).valueOrNull?.householdId;
+    _ensureStream(db, householdId);
+    final cs = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final sheetHeight = (MediaQuery.sizeOf(context).height * 0.78).clamp(320.0, 720.0);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SizedBox(
+        height: sheetHeight,
+        child: StreamBuilder<List<CategoriesTableData>>(
+          stream: _catsStream,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final allCats = snapshot.data!;
+            final cats = _filterCategories(allCats);
+
+            return Column(
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: cs.outlineVariant,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Household Categories',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Add category',
+                        icon: const Icon(Icons.add_rounded),
+                        onPressed: widget.onAddCategory,
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Search categories...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                            )
+                          : null,
+                      isDense: true,
+                      filled: true,
+                      fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                ),
+                Expanded(
+                  child: cats.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              _query.trim().isEmpty
+                                  ? 'No categories found'
+                                  : 'No categories match "${_query.trim()}"',
+                              style: TextStyle(color: cs.onSurfaceVariant),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: cats.length,
+                          itemBuilder: (context, i) {
+                            final c = cats[i];
+                            final isSystem = c.isSystem;
+                            return ListTile(
+                              title: Text(
+                                c.name,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '${c.kind.toUpperCase()} ${c.needOrWant != null ? "• ${c.needOrWant}" : ""}',
+                              ),
+                              leading: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: categoryIconColor(c.kind)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  categoryIcon(c.name, c.kind, c.groupCode),
+                                  color: categoryIconColor(c.kind),
+                                  size: 20,
+                                ),
+                              ),
+                              trailing: !isSystem
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Edit category',
+                                          icon: const Icon(Icons.edit_outlined, size: 20),
+                                          onPressed: () => widget.onEditCategory(c),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Delete category',
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: Colors.red,
+                                            size: 20,
+                                          ),
+                                          onPressed: () async {
+                                            final confirm =
+                                                await AppFeedback.showConfirmDialog(
+                                              context,
+                                              title: 'Delete Category',
+                                              message:
+                                                  'Delete custom category "${c.name}"?',
+                                              confirmLabel: 'Delete',
+                                              isDestructive: true,
+                                            );
+                                            if (confirm == true) {
+                                              try {
+                                                // Archive locally (matches server behavior: the category is
+                                                // archived, never hard-deleted, so historical entries that
+                                                // still reference it via categoryId keep resolving correctly
+                                                // instead of crashing on a missing category lookup).
+                                                await db.syncQueueDao.enqueueDeletion(
+                                                  entity: 'category',
+                                                  entityId: c.id,
+                                                );
+                                                await db.categoryDao.softArchive(c.id);
+                                                ref.read(syncServiceProvider).triggerSync();
+                                                if (context.mounted) {
+                                                  AppFeedback.showSuccess(
+                                                    context,
+                                                    'Category "${c.name}" deleted.',
+                                                  );
+                                                }
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  AppFeedback.showError(
+                                                    context,
+                                                    'Failed to delete category',
+                                                    error: e,
+                                                  );
+                                                }
+                                              }
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    )
+                                  : null,
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

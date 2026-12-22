@@ -26,12 +26,12 @@ List<Category> buildSeedCategories(String householdId) {
     _cat(householdId, 'ded-02', EntryKind.incomeDeduction, null, 'Other Deduction', sortOrder: 2, isDeduction: true),
 
     // ─── ADJUSTMENTS (doc 01 §2.2) ──────────────────────────────────────────
-    _cat(householdId, 'adj-01', EntryKind.adjustment, null, 'Credit Card Borrow/Payment', sortOrder: 1),
-    _cat(householdId, 'adj-02', EntryKind.adjustment, null, 'Borrow/Return(-)', sortOrder: 2),
-    _cat(householdId, 'adj-03', EntryKind.adjustment, null, 'Temporary In/Out(-)', sortOrder: 3),
-    _cat(householdId, 'adj-04', EntryKind.adjustment, null, 'Others(Inflow)', sortOrder: 4),
-    _cat(householdId, 'adj-05', EntryKind.adjustment, null, 'Lending/Return(-)', sortOrder: 5, isDeduction: true),
-    _cat(householdId, 'adj-06', EntryKind.adjustment, null, 'Others(Outflow)', sortOrder: 6, isDeduction: true),
+    _cat(householdId, 'adj-01', EntryKind.adjustment, null, 'Credit Card Cash / Refund (+)', sortOrder: 1),
+    _cat(householdId, 'adj-02', EntryKind.adjustment, null, 'Borrowed / Received Back (+)', sortOrder: 2),
+    _cat(householdId, 'adj-03', EntryKind.adjustment, null, 'Temporary Cash In (+)', sortOrder: 3),
+    _cat(householdId, 'adj-04', EntryKind.adjustment, null, 'Other Additions (+)', sortOrder: 4),
+    _cat(householdId, 'adj-05', EntryKind.adjustment, null, 'Lent Out / Repaid (-)', sortOrder: 5, isDeduction: true),
+    _cat(householdId, 'adj-06', EntryKind.adjustment, null, 'Other Deductions (-)', sortOrder: 6, isDeduction: true),
 
     // ─── SPENDING — Fees & Utility Payments (doc 01 §3) ────────────────────
     _spend(householdId, 'spd-f01', 'fees', 'Electricity Bill 1', NeedOrWant.need, 1),

@@ -205,7 +205,7 @@ class _AppBlobsState extends State<AppBlobs>
                 Positioned(
                   top: -70 + 18 * math.sin(t),
                   right: -60 + 18 * math.cos(t),
-                  child: _blob(240, const Color(0xFFBCD3FF)),
+                  child: _blob(240, const Color(0xFFB6E4DE)),
                 ),
                 Positioned(
                   bottom: 40 + 18 * math.cos(t),
@@ -270,7 +270,7 @@ class _ConfettiPainter extends CustomPainter {
   _ConfettiPainter(this.t);
 
   static const _colors = [
-    Color(0xFF2F6FED),
+    Color(0xFF0F766E),
     Color(0xFF6FD6B5),
     Color(0xFFF2A93B),
     Color(0xFFFF8FA3),

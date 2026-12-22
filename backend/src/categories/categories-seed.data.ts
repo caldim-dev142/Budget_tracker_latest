@@ -28,12 +28,12 @@ export const seedCategories: SeedCategory[] = [
   { id: 'ded-02', kind: 'incomeDeduction', name: 'Other Deduction', isDeduction: true, isSystem: false, sortOrder: 2 },
 
   // ADJUSTMENTS
-  { id: 'adj-01', kind: 'adjustment', name: 'Credit Card Borrow/Payment', isDeduction: false, isSystem: false, sortOrder: 1 },
-  { id: 'adj-02', kind: 'adjustment', name: 'Borrow/Return(-)', isDeduction: false, isSystem: false, sortOrder: 2 },
-  { id: 'adj-03', kind: 'adjustment', name: 'Temporary In/Out(-)', isDeduction: false, isSystem: false, sortOrder: 3 },
-  { id: 'adj-04', kind: 'adjustment', name: 'Others(Inflow)', isDeduction: false, isSystem: false, sortOrder: 4 },
-  { id: 'adj-05', kind: 'adjustment', name: 'Lending/Return(-)', isDeduction: true, isSystem: false, sortOrder: 5 },
-  { id: 'adj-06', kind: 'adjustment', name: 'Others(Outflow)', isDeduction: true, isSystem: false, sortOrder: 6 },
+  { id: 'adj-01', kind: 'adjustment', name: 'Credit Card Cash / Refund (+)', isDeduction: false, isSystem: false, sortOrder: 1 },
+  { id: 'adj-02', kind: 'adjustment', name: 'Borrowed / Received Back (+)', isDeduction: false, isSystem: false, sortOrder: 2 },
+  { id: 'adj-03', kind: 'adjustment', name: 'Temporary Cash In (+)', isDeduction: false, isSystem: false, sortOrder: 3 },
+  { id: 'adj-04', kind: 'adjustment', name: 'Other Additions (+)', isDeduction: false, isSystem: false, sortOrder: 4 },
+  { id: 'adj-05', kind: 'adjustment', name: 'Lent Out / Repaid (-)', isDeduction: true, isSystem: false, sortOrder: 5 },
+  { id: 'adj-06', kind: 'adjustment', name: 'Other Deductions (-)', isDeduction: true, isSystem: false, sortOrder: 6 },
 
   // SPENDING - fees
   { id: 'spd-f01', kind: 'spending', groupCode: 'fees', name: 'Electricity Bill 1', needOrWant: 'need', isDeduction: false, isSystem: false, sortOrder: 1 },

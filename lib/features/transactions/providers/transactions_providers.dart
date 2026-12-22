@@ -18,14 +18,42 @@ final entryRepositoryProvider = Provider<EntryRepository>((ref) {
 /// sync queue record, borrow/lend mirrors, and the account balances.
 /// Every delete button in the app goes through here so none of them can leave
 /// a balance showing money that is no longer there.
-Future<void> deleteEntryWithEffects(WidgetRef ref, String entryId) async {
+Future<void> deleteEntryWithEffects(WidgetRef ref, String entryId, {bool sync = true}) async {
   final db = ref.read(appDatabaseProvider);
   // Soft-deletes the entry and its split parts.
   await db.entryDao.softDelete(entryId);
   // Queues the delete for sync, cleans loan mirrors, recalculates balances.
   await ref.read(entryRepositoryProvider).softDeleteLocal(entryId);
-  ref.read(syncServiceProvider).triggerSync();
+  if (sync) ref.read(syncServiceProvider).triggerSync();
 }
+
+/// How many entries a bulk delete removed, and how many it could not.
+class BulkDeleteResult {
+  const BulkDeleteResult(this.deleted, this.failed);
+  final int deleted;
+  final int failed;
+}
+
+/// Deletes several entries, one at a time, through the same path as a single
+/// delete (so balances, split parts and sync stay correct). One entry failing
+/// does not stop the others. Sync runs once at the end.
+Future<BulkDeleteResult> deleteEntriesWithEffects(WidgetRef ref, Iterable<String> ids) async {
+  var deleted = 0;
+  var failed = 0;
+  for (final id in ids.toSet()) {
+    try {
+      await deleteEntryWithEffects(ref, id, sync: false);
+      deleted++;
+    } catch (_) {
+      failed++;
+    }
+  }
+  if (deleted > 0) ref.read(syncServiceProvider).triggerSync();
+  return BulkDeleteResult(deleted, failed);
+}
+
+/// Entries ticked on the Transactions screen for a bulk delete.
+final selectedEntryIdsProvider = StateProvider.autoDispose<Set<String>>((_) => <String>{});
 
 final monthStatusRepositoryProvider = Provider<MonthStatusRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);

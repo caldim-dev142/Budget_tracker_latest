@@ -79,6 +79,10 @@ dependencies:
   # Bank-statement PDF import (reads text on the phone, nothing uploaded)
   pdfrx: ^2.0.0
 
+  quick_actions: ^1.0.7
+
+  cryptography: ^2.7.0
+
   # Tier 3: PDF monthly report
   pdf: ^3.11.1
   video_player: ^2.14.1

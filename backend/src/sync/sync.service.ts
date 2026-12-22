@@ -1004,6 +1004,7 @@ export class SyncService {
               isActive: c.isActive ?? true,
               ...(c.annualRateBps != null ? { annualRateBps: c.annualRateBps } : {}),
               ...(c.minPaymentPaise != null ? { minPaymentPaise: Math.round(Number(c.minPaymentPaise)) } : {}),
+              ...(c.dueDay != null ? { dueDay: c.dueDay } : {}),
             },
             update: {
               name: c.name,
@@ -1014,6 +1015,8 @@ export class SyncService {
               ...(c.minPaymentPaise !== undefined
                 ? { minPaymentPaise: c.minPaymentPaise != null ? Math.round(Number(c.minPaymentPaise)) : null }
                 : {}),
+              // Never wipe a stored day with null (older apps omit it).
+              ...(c.dueDay != null ? { dueDay: c.dueDay } : {}),
             },
           });
         }
@@ -1472,6 +1475,7 @@ export class SyncService {
         ...c,
         previousOutstandingPaise: Number(c.previousOutstandingPaise),
         minPaymentPaise: c.minPaymentPaise != null ? Number(c.minPaymentPaise) : null,
+        dueDay: c.dueDay ?? null,
       })),
       cardTransactions: cardTransactions.map((t) => ({
         ...t,

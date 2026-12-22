@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -100,6 +102,7 @@ class DashboardScreen extends ConsumerWidget {
             _InsightsPreviewCard(waterfall: vm.waterfall, ym: ym),
             const SizedBox(height: 12),
             const RecurringDueCard(showManageLink: true),
+            const SizedBox(height: 16),
             _WaterfallCard(result: vm.waterfall),
             const SizedBox(height: 16),
             _AccountsPanel(
@@ -156,20 +159,26 @@ class _HeroRemaining extends StatelessWidget {
       child: PressableScale(
         borderRadius: BorderRadius.circular(24),
         child: Container(
+          // Glass hero: a teal-to-indigo backdrop with a frosted panel on top.
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
+              colors: [Color(0xFF0F766E), Color(0xFF0B3B4A), Color(0xFF4F46E5)],
+              stops: [0.0, 0.55, 1.0],
             ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2F6FED).withValues(alpha: 0.28),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(28),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0x570A1432),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0x59FFFFFF)),
           ),
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
@@ -267,6 +276,9 @@ class _HeroRemaining extends StatelessWidget {
               ),
             ],
           ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -336,10 +348,8 @@ class _WaterfallCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: cs.outlineVariant),
         ),
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -350,13 +360,13 @@ class _WaterfallCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8EAF6),
+                    color: const Color(0xFFDDF3F0),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.show_chart_rounded,
                     size: 20,
-                    color: Color(0xFF3F51B5),
+                    color: Color(0xFF0F766E),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -714,10 +724,10 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
       };
     case 'Reserves':
       return {
-        'subtitle': 'Sinking funds & CC buffer',
-        'formula': 'Sinking Fund Reserves + CC Outstanding − Return Awaited',
+        'subtitle': 'Sinking funds, manual reserves & CC buffer',
+        'formula': 'Sinking Funds + Manual Reserves + CC Outstanding − Return Awaited',
         'description':
-            'Reserves set aside for sinking funds (emergency buffer, planned big expenses) plus credit card outstanding balance, minus money others owe you. This protects you from future cash-flow gaps.',
+            'Reserves set aside in Sinking Funds and Planning → Reserves plus credit card outstanding balance, minus money others owe you. This protects you from future cash-flow gaps.',
         'icon': Icons.account_balance_outlined,
         'color': const Color(0xFF78909C),
       };
@@ -878,13 +888,13 @@ class _AccountsPanel extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3EEFF),
+                        color: const Color(0xFFDDF3F0),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.account_balance_outlined,
                         size: 20,
-                        color: Color(0xFF1F5BD6),
+                        color: Color(0xFF0F766E),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -905,7 +915,7 @@ class _AccountsPanel extends StatelessWidget {
                     child: Text(
                       'View All',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: const Color(0xFF2F6FED),
+                            color: const Color(0xFF0F766E),
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
@@ -989,8 +999,9 @@ class _LayerBudgetsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // Layers the user has actually set a budget for.
-    final planned = budgets.where((b) => b.budget.paise > 0).toList();
+    // All three layers always show. A layer without a budget shows what has
+    // been spent so far and says that no budget is set, instead of vanishing.
+    final anyBudget = budgets.any((b) => b.budget.paise > 0);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1020,15 +1031,14 @@ class _LayerBudgetsSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              if (planned.isEmpty)
+              for (final layer in budgets) _LayerBudgetRow(layer: layer),
+              if (!anyBudget)
                 Text(
-                  'Set up layer budgets in the Budget tab for real-time tracking.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  'Set budgets in the Budget tab to track each layer here.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
-                )
-              else
-                for (final layer in planned) _LayerBudgetRow(layer: layer),
+                ),
             ],
           ),
         ),
@@ -1044,6 +1054,37 @@ class _LayerBudgetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    if (layer.budget.paise <= 0) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(layer.name,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('No budget set',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Text(MoneyFormatter.formatCompact(layer.actual),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+    }
     final over = layer.isOverBudget;
     final color = over ? cs.error : cs.primary;
     final pct = layer.pctUsed;

@@ -6,6 +6,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/lock_gate.dart';
 import 'core/widgets/offline_banner.dart';
+import 'core/i18n/app_strings.dart';
 import 'features/settings/providers/settings_providers.dart';
 
 class BudgetTrackerApp extends ConsumerWidget {
@@ -15,6 +16,7 @@ class BudgetTrackerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final language = ref.watch(languageProvider);
 
     return MaterialApp.router(
       title: 'CalBudget',
@@ -34,13 +36,13 @@ class BudgetTrackerApp extends ConsumerWidget {
       routerConfig: router,
 
       // INR locale support
-      supportedLocales: const [Locale('en', 'IN')],
+      supportedLocales: [for (final l in AppLanguage.values) l.locale],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      locale: const Locale('en', 'IN'),
+      locale: language.locale,
     );
   }
 }

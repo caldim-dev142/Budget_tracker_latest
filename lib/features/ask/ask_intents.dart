@@ -23,6 +23,9 @@ enum AskIntent {
   periodSpend,
   incomeTotal,
   recurringOverview,
+  totalSpend,
+  totalSaved,
+  accountBalances,
   unknown,
 }
 

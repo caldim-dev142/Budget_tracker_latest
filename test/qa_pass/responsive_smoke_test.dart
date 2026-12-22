@@ -12,6 +12,7 @@ import 'package:budget_tracker/app.dart';
 import 'package:budget_tracker/core/router/app_router.dart';
 import 'package:budget_tracker/core/services/app_init_service.dart';
 import 'package:budget_tracker/data/local/database.dart';
+import 'package:budget_tracker/features/auth/providers/auth_providers.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -139,6 +140,7 @@ void main() {
           'auth_user_id': _user,
           'auth_household_id': _household,
           'has_completed_onboarding': 'true',
+          'splash_video_seen': '1',
           'app_guide_seen_$_user': 'true',
         });
 
@@ -182,7 +184,11 @@ void main() {
 
         try {
           await tester.pumpWidget(ProviderScope(
-            overrides: [appDatabaseProvider.overrideWithValue(db)],
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              // No server in this test: stops the 72 pointless sync attempts (and HTTP 400 noise).
+              serverUrlProvider.overrideWith((_) => ''),
+            ],
             child: const BudgetTrackerApp(),
           ));
           for (var i = 0; i < 10; i++) {

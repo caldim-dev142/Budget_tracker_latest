@@ -8,6 +8,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/transactions/presentation/transactions_screen.dart';
 import '../../features/transactions/presentation/add_entry_screen.dart';
+import '../../features/transactions/search/advanced_search_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/reports/presentation/report_detail_screen.dart';
@@ -30,17 +31,20 @@ import '../../features/recurring/presentation/subscriptions_screen.dart';
 import '../../features/categorize/category_rules_screen.dart';
 import '../../features/debt/debt_planner_screen.dart';
 import '../../features/sms_capture/share_intake.dart';
+import '../../features/bank_alerts/bank_alerts_screen.dart';
 import '../../features/sms_capture/sms_capture_screen.dart';
 import '../../features/transactions/csv_import/csv_import_screen.dart';
 import '../../features/reminders/reminder_settings_screen.dart';
 import '../../features/networth/net_worth_screen.dart';
 import '../../features/reports/range/range_report_screen.dart';
 import '../../features/reports/monthly_pdf_report_screen.dart';
+import '../../features/export/export_backup_screen.dart';
 import '../../features/cashflow/financial_calendar_screen.dart';
 import '../../features/cashflow/cash_flow_forecast_screen.dart';
 import '../../features/ask/ask_screen.dart';
 import '../../features/insights/insights_screen.dart';
 import '../widgets/nav_shell.dart';
+import '../widgets/quick_add_shortcuts.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   late final StreamSubscription<dynamic> _subscription;
@@ -107,7 +111,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) =>
             NavShell(
                 child: FirstRunGuide(
-                    child: RecurringLifecycle(child: ShareIntake(child: child)))),
+                    child: RecurringLifecycle(child: ShareIntake(child: QuickAddShortcuts(child: child))))),
         routes: [
           GoRoute(
             path: '/dashboard',
@@ -123,6 +127,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   initialKind: state.uri.queryParameters['kind'],
                   prefill: state.extra is EntryPrefill ? state.extra as EntryPrefill : null,
                 ),
+              ),
+              GoRoute(
+                path: 'search',
+                builder: (_, __) => const AdvancedSearchScreen(),
               ),
               GoRoute(
                 path: ':id/edit',
@@ -234,8 +242,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const InsightsScreen(),
           ),
           GoRoute(
+            path: '/more/export-backup',
+            builder: (_, __) => const ExportBackupScreen(),
+          ),
+          GoRoute(
             path: '/more/pdf-report',
             builder: (_, __) => const MonthlyPdfReportScreen(),
+          ),
+          GoRoute(
+            path: '/more/bank-alerts',
+            builder: (_, __) => const BankAlertsScreen(),
           ),
           GoRoute(
             path: '/more/sms-capture',

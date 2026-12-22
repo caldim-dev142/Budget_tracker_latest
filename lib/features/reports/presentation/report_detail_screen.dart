@@ -473,15 +473,18 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
         // Use snapshot reserves if month is closed (frozen value)
         if (snapshot != null && snapshot.status == 'closed') {
           mRes = snapshot.reservesPaise / 100.0;
-        } else if (mEntries.isNotEmpty) {
-          // Live: read reserve_lines for this month
+        } else {
+          // Live: combine manual reserve_lines for this month with live pool
+          // on the current open month so Annual Summary matches Dashboard.
           final reserveLines = await (db.select(db.reserveLinesTable)
                 ..where((r) =>
                     r.householdId.equals(householdId) & r.yearMonth.equals(ymVal)))
               .get();
-          mRes = reserveLines.fold(0.0, (s, r) => s + r.amountPaise / 100.0);
-          if (mRes == 0 && ymVal == currentYm && livePoolRes > 0) {
-            mRes = livePoolRes;
+          final manualRes = reserveLines.fold(0.0, (s, r) => s + r.amountPaise / 100.0);
+          if (ymVal == currentYm) {
+            mRes = manualRes + livePoolRes;
+          } else if (mEntries.isNotEmpty || manualRes != 0) {
+            mRes = manualRes;
           }
         }
 

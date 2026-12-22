@@ -240,7 +240,7 @@ class AppFeedback {
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF1976D2), // Blue
+          backgroundColor: const Color(0xFF0F766E), // Blue
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           duration: duration,

@@ -931,11 +931,11 @@ class _BudgetGroupCard extends ConsumerWidget {
                             child: Row(
                               children: [
                                 Icon(Icons.check_circle_outline_rounded, size: 16,
-                                    color: cat.needOrWant == 'need' ? Colors.blue : null),
+                                    color: cat.needOrWant == 'need' ? Color(0xFF0F766E) : null),
                                 const SizedBox(width: 8),
                                 Text('Mark as Need',
                                     style: TextStyle(
-                                        color: cat.needOrWant == 'need' ? Colors.blue : null,
+                                        color: cat.needOrWant == 'need' ? Color(0xFF0F766E) : null,
                                         fontWeight: cat.needOrWant == 'need' ? FontWeight.bold : null)),
                               ],
                             ),

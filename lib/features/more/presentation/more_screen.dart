@@ -15,6 +15,7 @@ import '../../household/household_role.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/i18n/app_strings.dart';
 
 
 class MoreScreen extends ConsumerStatefulWidget {
@@ -26,11 +27,318 @@ class MoreScreen extends ConsumerStatefulWidget {
 
 class _MoreScreenState extends ConsumerState<MoreScreen> {
   bool _isClosing = false;
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  static const _groupOrder = ['Money', 'Plan', 'Add & import', 'Reports & tools', 'App'];
+
+  /// Which section each feature sits in. A feature that is missing here still
+  /// shows up, under "App", so nothing can disappear from the page.
+  static const Map<String, String> _groupOf = {
+    'Accounts': 'Money',
+    'Credit Cards': 'Money',
+    'Borrow & Lending': 'Money',
+    'Net Worth': 'Money',
+    'Recurring': 'Money',
+    'Subscriptions': 'Money',
+    'Protection': 'Plan',
+    'Saving Goals': 'Plan',
+    'Planning': 'Plan',
+    'Debt Payoff Planner': 'Plan',
+    'Cash-flow forecast': 'Plan',
+    'Financial calendar': 'Plan',
+    'Import CSV / Excel': 'Add & import',
+    'Bank alerts (auto)': 'Add & import',
+    'Auto-categorise': 'Add & import',
+    'Monthly PDF report': 'Reports & tools',
+    'Export & backup': 'Reports & tools',
+    'Explain this month': 'Reports & tools',
+    'Ask CalBudget': 'Reports & tools',
+  };
+
+  List<_MoreItem> _itemsIn(String group, List<_MoreItem> all) =>
+      all.where((i) => (_groupOf[i.title] ?? 'App') == group).toList();
+
+  static const _groupIcon = <String, IconData>{
+    'Money': Icons.account_balance_wallet_rounded,
+    'Plan': Icons.flag_rounded,
+    'Add & import': Icons.add_circle_rounded,
+    'Reports & tools': Icons.insights_rounded,
+    'App': Icons.tune_rounded,
+  };
+  static const _groupColor = <String, Color>{
+    'Money': Color(0xFF0F766E),
+    'Plan': Color(0xFF4338CA),
+    'Add & import': Color(0xFFE17055),
+    'Reports & tools': Color(0xFF0B3B4A),
+    'App': Color(0xFF636E72),
+  };
+
+  /// One folder tile per section. Tapping a folder opens its features.
+  Widget _folders(List<_MoreItem> all, AppLanguage lang, ColorScheme cs) {
+    final groups = [
+      for (final g in _groupOrder)
+        if (_itemsIn(g, all).isNotEmpty) g,
+    ];
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: math.max(
+          164.0,
+          112.0 + 56.0 * MediaQuery.textScalerOf(context).scale(1.0),
+        ),
+      ),
+      itemCount: groups.length,
+      itemBuilder: (context, i) {
+        final g = groups[i];
+        final items = _itemsIn(g, all);
+        final color = _groupColor[g] ?? cs.primary;
+        return Semantics(
+          button: true,
+          label: '${tr(lang, g)}, ${items.length}',
+          excludeSemantics: true,
+          child: PressableScale(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => _openFolder(g, items, lang, cs),
+            child: Container(
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: color.withValues(alpha: 0.28)),
+              ),
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Icon(_groupIcon[g] ?? Icons.folder_rounded, color: Colors.white, size: 24),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text('${items.length}',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    tr(lang, g),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    items.take(3).map((i) => tr(lang, i.title)).join(', '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 11.5,
+                          height: 1.25,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// A short row of the features people open most, so they are one tap away
+  /// without opening a folder. A name that is not in the list is skipped.
+  Widget _quick(List<_MoreItem> all, AppLanguage lang, ColorScheme cs) {
+    const wanted = [
+      'Accounts',
+      'Bank alerts (auto)',
+      'Ask CalBudget',
+      'Import CSV / Excel',
+      'Monthly PDF report',
+    ];
+    final items = [
+      for (final t in wanted)
+        for (final i in all)
+          if (i.title == t) i,
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    final router = GoRouter.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text('Quick access',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurfaceVariant,
+                  )),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final item = items[i];
+              return ActionChip(
+                avatar: Icon(item.icon, size: 18, color: item.color),
+                label: Text(tr(lang, item.title)),
+                onPressed: () => router.push(item.path),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openFolder(String group, List<_MoreItem> items, AppLanguage lang, ColorScheme cs) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.8),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Text(
+                    tr(lang, group),
+                    style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                _grid(items, lang, cs, beforeOpen: () => Navigator.of(sheetCtx).pop()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _searchResults(List<_MoreItem> all, AppLanguage lang, ColorScheme cs) {
+    final hits = all.where((i) {
+      final text = '${i.title} ${i.subtitle} ${tr(lang, i.title)} ${tr(lang, i.subtitle)}'.toLowerCase();
+      return _query.split(' ').where((w) => w.isNotEmpty).every(text.contains);
+    }).toList();
+    if (hits.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(tr(lang, 'No feature found'), textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    return [_grid(hits, lang, cs)];
+  }
+
+  Widget _grid(List<_MoreItem> items, AppLanguage lang, ColorScheme cs, {VoidCallback? beforeOpen}) {
+    final router = GoRouter.of(context);
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      // Compact 3-column tiles (icon + short title) so the page needs far less
+      // scrolling. Tile height follows the text size, so big fonts / small phones
+      // never overflow. The subtitle is still used by search and screen readers.
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        mainAxisExtent: math.max(
+          100.0,
+          68.0 + 34.0 * MediaQuery.textScalerOf(context).scale(1.0),
+        ),
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return Semantics(
+          button: true,
+          label: '${tr(lang, item.title)}. ${tr(lang, item.subtitle)}',
+          excludeSemantics: true,
+          child: PressableScale(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              beforeOpen?.call();
+              router.push(item.path);
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: item.color.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(item.icon, color: item.color, size: 20),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(lang, item.title),
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          height: 1.15,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isClosed = ref.watch(isCurrentMonthClosedProvider).valueOrNull ?? false;
+    final lang = ref.watch(languageProvider);
 
     final sections = [
       _MoreItem(
@@ -86,15 +394,22 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         title: 'Import CSV / Excel',
         subtitle: 'Bank statement (.csv or .xlsx) to transactions',
         icon: Icons.upload_file_rounded,
-        color: Colors.cyan.shade700,
+        color: const Color(0xFF0F766E),
         path: '/more/import-csv',
       ),
       _MoreItem(
-        title: 'Add from bank SMS',
-        subtitle: 'Paste or share a bank / UPI message',
-        icon: Icons.sms_outlined,
-        color: Colors.lightBlue.shade700,
-        path: '/more/sms-capture',
+        title: 'Export & backup',
+        subtitle: 'Excel, PDF or CSV of your transactions, and a protected backup file',
+        icon: Icons.ios_share_rounded,
+        color: Colors.indigo.shade400,
+        path: '/more/export-backup',
+      ),
+      _MoreItem(
+        title: 'Bank alerts (auto)',
+        subtitle: 'Money alerts from your phone, ready to review',
+        icon: Icons.notifications_active_outlined,
+        color: Colors.teal.shade600,
+        path: '/more/bank-alerts',
       ),
       _MoreItem(
         title: 'Auto-categorise',
@@ -142,7 +457,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         title: 'Explain this month',
         subtitle: 'Plain-words insights from your own numbers',
         icon: Icons.insights_rounded,
-        color: Colors.blue.shade500,
+        color: const Color(0xFF0F766E),
         path: '/more/explain-month',
       ),
       _MoreItem(
@@ -190,7 +505,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('More Hub')),
+      appBar: AppBar(title: Text(tr(lang, 'More Hub'))),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: AppReveal.stagger([
@@ -225,7 +540,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isClosed ? 'Month is Closed' : 'Close Active Month',
+                            tr(lang, isClosed ? 'Month is Closed' : 'Close Active Month'),
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: isClosed ? null : cs.primary,
@@ -233,9 +548,11 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            isClosed
-                                ? 'This month is locked and read-only.'
-                                : 'Perform rollover & calculate opening balance.',
+                            tr(
+                                lang,
+                                isClosed
+                                    ? 'This month is locked and read-only.'
+                                    : 'Perform rollover & calculate opening balance.'),
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: cs.onSurfaceVariant,
                                 ),
@@ -251,76 +568,42 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Grid items for features
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            // Tile height follows the text size, so big fonts / small phones
-            // never overflow (a fixed aspect ratio did).
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              mainAxisExtent: math.max(
-                138.0,
-                84.0 + 58.0 * MediaQuery.textScalerOf(context).scale(1.0),
+          // Search box: filters every feature by name or description.
+          TextField(
+            controller: _search,
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: tr(lang, 'Search features'),
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => setState(() {
+                        _search.clear();
+                        _query = '';
+                      }),
+                    ),
+              filled: true,
+              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
               ),
             ),
-            itemCount: sections.length,
-            itemBuilder: (context, index) {
-              final item = sections[index];
-              return PressableScale(
-                borderRadius: BorderRadius.circular(22),
-                onTap: () => context.push(item.path),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: item.color.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          item.icon,
-                          color: item.color,
-                          size: 20,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.subtitle,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                              fontSize: 11,
-                            ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
           ),
+          const SizedBox(height: 12),
+
+          if (_query.isNotEmpty)
+            ..._searchResults(sections, lang, cs)
+          else ...[
+            _quick(sections, lang, cs),
+            const SizedBox(height: 16),
+            _folders(sections, lang, cs),
+          ],
           const SizedBox(height: 80),
         ], stepMs: 45),
       ),
@@ -474,7 +757,18 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         activeFundsTotalPaise += f.openingReservePaise;
       }
 
-      final int reservesSetAsidePaise = activeFundsTotalPaise + ccOutstandingPaise - returnAwaitedPaise;
+      final reserveLines = await (db.select(db.reserveLinesTable)
+            ..where((r) =>
+                r.householdId.equals(householdId) &
+                r.yearMonth.equals(ymStr)))
+          .get();
+      final int manualReservesPaise =
+          reserveLines.fold<int>(0, (s, r) => s + r.amountPaise);
+
+      final int reservesSetAsidePaise = activeFundsTotalPaise +
+          manualReservesPaise +
+          ccOutstandingPaise -
+          returnAwaitedPaise;
 
       // ── 5. Compute waterfall & closing balance ───────────────────────────
       final actuals = MonthActuals(

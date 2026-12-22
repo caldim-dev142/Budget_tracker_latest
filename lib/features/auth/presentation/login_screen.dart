@@ -304,19 +304,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: AppReveal.stagger([
                     // Logo
                     Center(
-                      child: AppFloat(child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(24),
+                      child: AppFloat(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+                          child: Image.asset(
+                            'assets/icon/app_icon.png',
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                            semanticLabel: 'CalBudget app icon',
+                          ),
                         ),
-                        child: Icon(
-                          Icons.account_balance_wallet_rounded,
-                          size: 40,
-                          color: cs.primary,
-                        ),
-                      )),
+                      ),
                     ),
                     const SizedBox(height: 24),
 
@@ -504,7 +503,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: const Text(
                                 ' G ',
                                 style: TextStyle(
-                                  color: Colors.blue,
+                                  color: Color(0xFF0F766E),
                                   fontWeight: FontWeight.w900,
                                   fontSize: 14,
                                 ),

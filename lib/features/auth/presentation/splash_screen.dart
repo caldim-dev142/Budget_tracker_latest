@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/security/secure_store.dart';
 import '../../auth/providers/auth_providers.dart';
 
 /// S1 — Splash Screen (doc 09 S1).
@@ -28,6 +29,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   bool _videoReady = false;
   bool _firstFrameVisible = false;
   bool _videoFailed = false;
+  // Returning users skip the video: show only the plain launch colour until ready.
+  bool _quick = false;
+  static const _seenKey = 'splash_video_seen';
   bool _disposed = false;
   final Completer<void> _splashDone = Completer<void>();
 
@@ -61,17 +65,37 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
   }
 
+  /// The full intro video plays the first time the app opens. After that it
+  /// would add ~3 seconds to every start, so the app goes in as soon as it is ready.
+  Future<bool> _shouldPlayVideo() async {
+    try {
+      final seen = await SecureStore.read(_seenKey).timeout(const Duration(milliseconds: 400));
+      return seen != '1';
+    } catch (_) {
+      return true; // unknown: play it
+    }
+  }
+
   Future<void> _initVideo() async {
+    if (!await _shouldPlayVideo()) {
+      if (!_disposed && mounted) setState(() => _quick = true);
+      _completeSplash();
+      return;
+    }
     VideoPlayerController? controller;
     try {
       controller = VideoPlayerController.asset('assets/calbudget.mp4');
-      await controller.initialize().timeout(const Duration(milliseconds: 1200));
+      // A 1080p asset can take well over a second to open on a cold start,
+      // so give the player enough time before falling back to the logo.
+      await controller.initialize().timeout(const Duration(milliseconds: 4000));
       if (_disposed || !mounted) {
         if (controller.value.isInitialized) {
           unawaited(controller.dispose().catchError((_) {}));
         }
         return;
       }
+      // Remember it as soon as it starts, so a force-close never makes it repeat.
+      unawaited(SecureStore.write(_seenKey, '1').catchError((_) {}));
       await controller.setVolume(0);
       await controller.setLooping(false);
       try {
@@ -95,12 +119,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       final scaledMs = duration > Duration.zero
           ? (duration.inMilliseconds / 1.35).round() + 150
           : 2600;
-      final waitLimit = Duration(milliseconds: scaledMs.clamp(1200, 2600));
+      final waitLimit = Duration(milliseconds: scaledMs.clamp(1200, 3300));
       await Future.any([
         _splashDone.future,
         Future<void>.delayed(waitLimit),
       ]);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Splash video failed: $e');
       // Fallback cleanly on environments without a platform video decoder (e.g. unit tests).
       // Do NOT await dispose() if initialize() failed before creating the native player,
       // because video_player's _creatingCompleter never completes on creation error.
@@ -141,7 +166,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     while (mounted && !_disposed) {
       final authState = ref.read(authStateNotifierProvider);
       if (!authState.isLoading) break;
-      if (waited >= 2500) break; // max 2.5s safety timeout
+      if (waited >= 4500) break; // max 4.5s safety timeout
       await Future.delayed(const Duration(milliseconds: 50));
       waited += 50;
     }
@@ -167,6 +192,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final controller = _videoController;
+
+    if (_quick) {
+      return const Scaffold(backgroundColor: _videoCanvasColor, body: SizedBox.expand());
+    }
 
     // Keep the exact cream canvas visible while the video prepares or warms frame 0
     // so the user never sees a dark fallback splash screen before the video starts.

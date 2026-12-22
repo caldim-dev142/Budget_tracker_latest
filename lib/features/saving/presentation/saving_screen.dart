@@ -944,13 +944,13 @@ class _GoalCard extends ConsumerWidget {
                       itemBuilder: (_, i) {
                         final c = contribs[i];
                         return ListTile(
-                          leading: const Icon(Icons.savings_rounded, color: Colors.blue),
+                          leading: const Icon(Icons.savings_rounded, color: Color(0xFF0F766E)),
                           title: const Text('Contribution', style: TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${c.contributionDate.day}/${c.contributionDate.month}/${c.contributionDate.year}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              MoneyText(Money(c.amountPaise), style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.w700)),
+                              MoneyText(Money(c.amountPaise), style: const TextStyle(color: Color(0xFF0F766E), fontWeight: FontWeight.w700)),
                               IconButton(
                                 tooltip: 'Edit contribution',
                                 icon: const Icon(Icons.edit_outlined, size: 18),

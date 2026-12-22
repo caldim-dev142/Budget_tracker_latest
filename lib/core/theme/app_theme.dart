@@ -1,41 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
-/// Material 3 AppTheme, "Sky Fresh" look: a light, airy blue and white theme.
+/// Material 3 AppTheme, "Quiet Teal" look: minimal off-white base, one teal accent.
 /// One seed → both light and dark ColorScheme via ColorScheme.fromSeed.
 /// Semantic extension tokens added for income/spending/protection/saving/overBudget.
 class AppTheme {
   AppTheme._();
 
-  static const _seedColor = Color(0xFF2F6FED);
+  static const _seedColor = Color(0xFF0F766E);
 
   // Semantic layer colours (light)
-  static const incomeColorLight = Color(0xFF2E7D32);       // green 600
-  static const spendingColorLight = Color(0xFFD32F2F);     // red 700
-  static const protectionColorLight = Color(0xFF3949AB);   // indigo 500
+  static const incomeColorLight = Color(0xFF0F766E);       // teal 700
+  static const spendingColorLight = Color(0xFFBE123C);     // rose 700
+  static const protectionColorLight = Color(0xFF4338CA);   // indigo 700
   static const savingColorLight = Color(0xFFB45309);       // amber 700
-  static const overBudgetColorLight = Color(0xFFC62828);   // warm red 700
+  static const overBudgetColorLight = Color(0xFF9F1239);   // rose 800
 
   // Semantic layer colours (dark)
-  static const incomeColorDark = Color(0xFF81C784);        // green 300
-  static const spendingColorDark = Color(0xFFEF5350);      // red 400
-  static const protectionColorDark = Color(0xFF7986CB);    // indigo 300
+  static const incomeColorDark = Color(0xFF5EEAD4);        // teal 300
+  static const spendingColorDark = Color(0xFFFB7185);      // rose 400
+  static const protectionColorDark = Color(0xFFA5B4FC);    // indigo 300
   static const savingColorDark = Color(0xFFFCD34D);        // amber 300
-  static const overBudgetColorDark = Color(0xFFEF9A9A);    // red 200
+  static const overBudgetColorDark = Color(0xFFFDA4AF);    // rose 300
 
   static ThemeData light() {
     final base = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF2F6FED),
+      primary: const Color(0xFF0F766E),
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFE3EEFF),
-      onPrimaryContainer: const Color(0xFF17448F),
+      primaryContainer: const Color(0xFFDDF3F0),
+      onPrimaryContainer: const Color(0xFF0A4F49),
       surface: Colors.white,
-      onSurface: const Color(0xFF14223A),
-      onSurfaceVariant: const Color(0xFF54657F),
-      outlineVariant: const Color(0xFFD6E4F5),
+      onSurface: const Color(0xFF14141A),
+      onSurfaceVariant: const Color(0xFF5C5C57),
+      outlineVariant: const Color(0xFFE4E2DB),
       surfaceContainerLowest: Colors.white,
     );
     return _build(base);
@@ -56,21 +56,22 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: 'PlusJakartaSans',
-      scaffoldBackgroundColor: isDark ? const Color(0xFF0E141C) : const Color(0xFFF1F7FF),
+      scaffoldBackgroundColor: isDark ? const Color(0xFF0E141C) : const Color(0xFFF7F6F2),
 
       textTheme: _buildTextTheme(scheme),
 
       // Card: 18px radius, subtle border & clean shadow for Toshl-inspired layout
       cardTheme: CardThemeData(
-        elevation: isDark ? 0 : 0.5,
-        shadowColor: scheme.shadow.withValues(alpha: 0.08),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         color: isDark ? const Color(0xFF16202B) : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(
             color: isDark
                 ? scheme.outlineVariant.withValues(alpha: 0.15)
-                : scheme.outlineVariant.withValues(alpha: 0.35),
+                : scheme.outlineVariant,
             width: 1,
           ),
         ),
@@ -108,7 +109,8 @@ class AppTheme {
       // NavigationBar (bottom nav)
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: isDark ? const Color(0xFF121A24) : Colors.white,
-        elevation: 3,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         height: 68,
         indicatorColor: scheme.primaryContainer,
         labelTextStyle: WidgetStateTextStyle.resolveWith(
@@ -298,6 +300,9 @@ class AppLayerColors extends ThemeExtension<AppLayerColors> {
 
 // Convenience extension on BuildContext
 extension AppLayerColorsX on BuildContext {
+  // A plain ThemeData (for example in a test or a small preview) has no layer
+  // colours, so fall back to the defaults instead of crashing.
   AppLayerColors get layerColors =>
-      Theme.of(this).extension<AppLayerColors>()!;
+      Theme.of(this).extension<AppLayerColors>() ??
+      AppLayerColors.forBrightness(Theme.of(this).brightness);
 }

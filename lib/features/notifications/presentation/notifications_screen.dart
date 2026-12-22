@@ -138,7 +138,7 @@ final dynamicNotificationsProvider = StreamProvider<List<NotificationAlert>>((re
           title: 'Credit Card Outstanding',
           message: '${card.name} has an outstanding balance of ₹${(totalCcPaise / 100).toStringAsFixed(0)}.',
           icon: Icons.payment_rounded,
-          color: Colors.blue,
+          color: Color(0xFF0F766E),
           time: 'Current',
           path: '/more/cards',
         ));

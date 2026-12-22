@@ -3461,6 +3461,11 @@ class $CreditCardsTableTable extends CreditCardsTable
   late final GeneratedColumn<int> minPaymentPaise = GeneratedColumn<int>(
       'min_payment_paise', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+      'due_day', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -3469,7 +3474,8 @@ class $CreditCardsTableTable extends CreditCardsTable
         previousOutstandingPaise,
         isActive,
         annualRateBps,
-        minPaymentPaise
+        minPaymentPaise,
+        dueDay
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3524,6 +3530,10 @@ class $CreditCardsTableTable extends CreditCardsTable
           minPaymentPaise.isAcceptableOrUnknown(
               data['min_payment_paise']!, _minPaymentPaiseMeta));
     }
+    if (data.containsKey('due_day')) {
+      context.handle(_dueDayMeta,
+          dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta));
+    }
     return context;
   }
 
@@ -3548,6 +3558,8 @@ class $CreditCardsTableTable extends CreditCardsTable
           .read(DriftSqlType.int, data['${effectivePrefix}annual_rate_bps']),
       minPaymentPaise: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}min_payment_paise']),
+      dueDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}due_day']),
     );
   }
 
@@ -3570,6 +3582,10 @@ class CreditCardsTableData extends DataClass
 
   /// Tier 2 (#9): minimum payment per month in paise. Planner only.
   final int? minPaymentPaise;
+
+  /// Payment due day of month (1-31). Null = never set; 0 = reminder turned off.
+  /// Synced, so it follows the user to a new phone.
+  final int? dueDay;
   const CreditCardsTableData(
       {required this.id,
       required this.householdId,
@@ -3577,7 +3593,8 @@ class CreditCardsTableData extends DataClass
       required this.previousOutstandingPaise,
       required this.isActive,
       this.annualRateBps,
-      this.minPaymentPaise});
+      this.minPaymentPaise,
+      this.dueDay});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3591,6 +3608,9 @@ class CreditCardsTableData extends DataClass
     }
     if (!nullToAbsent || minPaymentPaise != null) {
       map['min_payment_paise'] = Variable<int>(minPaymentPaise);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
     }
     return map;
   }
@@ -3608,6 +3628,8 @@ class CreditCardsTableData extends DataClass
       minPaymentPaise: minPaymentPaise == null && nullToAbsent
           ? const Value.absent()
           : Value(minPaymentPaise),
+      dueDay:
+          dueDay == null && nullToAbsent ? const Value.absent() : Value(dueDay),
     );
   }
 
@@ -3623,6 +3645,7 @@ class CreditCardsTableData extends DataClass
       isActive: serializer.fromJson<bool>(json['isActive']),
       annualRateBps: serializer.fromJson<int?>(json['annualRateBps']),
       minPaymentPaise: serializer.fromJson<int?>(json['minPaymentPaise']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
     );
   }
   @override
@@ -3637,6 +3660,7 @@ class CreditCardsTableData extends DataClass
       'isActive': serializer.toJson<bool>(isActive),
       'annualRateBps': serializer.toJson<int?>(annualRateBps),
       'minPaymentPaise': serializer.toJson<int?>(minPaymentPaise),
+      'dueDay': serializer.toJson<int?>(dueDay),
     };
   }
 
@@ -3647,7 +3671,8 @@ class CreditCardsTableData extends DataClass
           int? previousOutstandingPaise,
           bool? isActive,
           Value<int?> annualRateBps = const Value.absent(),
-          Value<int?> minPaymentPaise = const Value.absent()}) =>
+          Value<int?> minPaymentPaise = const Value.absent(),
+          Value<int?> dueDay = const Value.absent()}) =>
       CreditCardsTableData(
         id: id ?? this.id,
         householdId: householdId ?? this.householdId,
@@ -3660,6 +3685,7 @@ class CreditCardsTableData extends DataClass
         minPaymentPaise: minPaymentPaise.present
             ? minPaymentPaise.value
             : this.minPaymentPaise,
+        dueDay: dueDay.present ? dueDay.value : this.dueDay,
       );
   CreditCardsTableData copyWithCompanion(CreditCardsTableCompanion data) {
     return CreditCardsTableData(
@@ -3677,6 +3703,7 @@ class CreditCardsTableData extends DataClass
       minPaymentPaise: data.minPaymentPaise.present
           ? data.minPaymentPaise.value
           : this.minPaymentPaise,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
     );
   }
 
@@ -3689,14 +3716,22 @@ class CreditCardsTableData extends DataClass
           ..write('previousOutstandingPaise: $previousOutstandingPaise, ')
           ..write('isActive: $isActive, ')
           ..write('annualRateBps: $annualRateBps, ')
-          ..write('minPaymentPaise: $minPaymentPaise')
+          ..write('minPaymentPaise: $minPaymentPaise, ')
+          ..write('dueDay: $dueDay')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, householdId, name,
-      previousOutstandingPaise, isActive, annualRateBps, minPaymentPaise);
+  int get hashCode => Object.hash(
+      id,
+      householdId,
+      name,
+      previousOutstandingPaise,
+      isActive,
+      annualRateBps,
+      minPaymentPaise,
+      dueDay);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3707,7 +3742,8 @@ class CreditCardsTableData extends DataClass
           other.previousOutstandingPaise == this.previousOutstandingPaise &&
           other.isActive == this.isActive &&
           other.annualRateBps == this.annualRateBps &&
-          other.minPaymentPaise == this.minPaymentPaise);
+          other.minPaymentPaise == this.minPaymentPaise &&
+          other.dueDay == this.dueDay);
 }
 
 class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
@@ -3718,6 +3754,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
   final Value<bool> isActive;
   final Value<int?> annualRateBps;
   final Value<int?> minPaymentPaise;
+  final Value<int?> dueDay;
   final Value<int> rowid;
   const CreditCardsTableCompanion({
     this.id = const Value.absent(),
@@ -3727,6 +3764,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
     this.isActive = const Value.absent(),
     this.annualRateBps = const Value.absent(),
     this.minPaymentPaise = const Value.absent(),
+    this.dueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CreditCardsTableCompanion.insert({
@@ -3737,6 +3775,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
     this.isActive = const Value.absent(),
     this.annualRateBps = const Value.absent(),
     this.minPaymentPaise = const Value.absent(),
+    this.dueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         householdId = Value(householdId),
@@ -3749,6 +3788,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
     Expression<bool>? isActive,
     Expression<int>? annualRateBps,
     Expression<int>? minPaymentPaise,
+    Expression<int>? dueDay,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3760,6 +3800,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
       if (isActive != null) 'is_active': isActive,
       if (annualRateBps != null) 'annual_rate_bps': annualRateBps,
       if (minPaymentPaise != null) 'min_payment_paise': minPaymentPaise,
+      if (dueDay != null) 'due_day': dueDay,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3772,6 +3813,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
       Value<bool>? isActive,
       Value<int?>? annualRateBps,
       Value<int?>? minPaymentPaise,
+      Value<int?>? dueDay,
       Value<int>? rowid}) {
     return CreditCardsTableCompanion(
       id: id ?? this.id,
@@ -3782,6 +3824,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
       isActive: isActive ?? this.isActive,
       annualRateBps: annualRateBps ?? this.annualRateBps,
       minPaymentPaise: minPaymentPaise ?? this.minPaymentPaise,
+      dueDay: dueDay ?? this.dueDay,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3811,6 +3854,9 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
     if (minPaymentPaise.present) {
       map['min_payment_paise'] = Variable<int>(minPaymentPaise.value);
     }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3827,6 +3873,7 @@ class CreditCardsTableCompanion extends UpdateCompanion<CreditCardsTableData> {
           ..write('isActive: $isActive, ')
           ..write('annualRateBps: $annualRateBps, ')
           ..write('minPaymentPaise: $minPaymentPaise, ')
+          ..write('dueDay: $dueDay, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11545,6 +11592,7 @@ typedef $$CreditCardsTableTableCreateCompanionBuilder
   Value<bool> isActive,
   Value<int?> annualRateBps,
   Value<int?> minPaymentPaise,
+  Value<int?> dueDay,
   Value<int> rowid,
 });
 typedef $$CreditCardsTableTableUpdateCompanionBuilder
@@ -11556,6 +11604,7 @@ typedef $$CreditCardsTableTableUpdateCompanionBuilder
   Value<bool> isActive,
   Value<int?> annualRateBps,
   Value<int?> minPaymentPaise,
+  Value<int?> dueDay,
   Value<int> rowid,
 });
 
@@ -11616,6 +11665,9 @@ class $$CreditCardsTableTableFilterComposer
       column: $table.minPaymentPaise,
       builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnFilters(column));
+
   Expression<bool> cardTransactionsTableRefs(
       Expression<bool> Function($$CardTransactionsTableTableFilterComposer f)
           f) {
@@ -11672,6 +11724,9 @@ class $$CreditCardsTableTableOrderingComposer
   ColumnOrderings<int> get minPaymentPaise => $composableBuilder(
       column: $table.minPaymentPaise,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CreditCardsTableTableAnnotationComposer
@@ -11703,6 +11758,9 @@ class $$CreditCardsTableTableAnnotationComposer
 
   GeneratedColumn<int> get minPaymentPaise => $composableBuilder(
       column: $table.minPaymentPaise, builder: (column) => column);
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
 
   Expression<T> cardTransactionsTableRefs<T extends Object>(
       Expression<T> Function($$CardTransactionsTableTableAnnotationComposer a)
@@ -11759,6 +11817,7 @@ class $$CreditCardsTableTableTableManager extends RootTableManager<
             Value<bool> isActive = const Value.absent(),
             Value<int?> annualRateBps = const Value.absent(),
             Value<int?> minPaymentPaise = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CreditCardsTableCompanion(
@@ -11769,6 +11828,7 @@ class $$CreditCardsTableTableTableManager extends RootTableManager<
             isActive: isActive,
             annualRateBps: annualRateBps,
             minPaymentPaise: minPaymentPaise,
+            dueDay: dueDay,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -11779,6 +11839,7 @@ class $$CreditCardsTableTableTableManager extends RootTableManager<
             Value<bool> isActive = const Value.absent(),
             Value<int?> annualRateBps = const Value.absent(),
             Value<int?> minPaymentPaise = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CreditCardsTableCompanion.insert(
@@ -11789,6 +11850,7 @@ class $$CreditCardsTableTableTableManager extends RootTableManager<
             isActive: isActive,
             annualRateBps: annualRateBps,
             minPaymentPaise: minPaymentPaise,
+            dueDay: dueDay,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

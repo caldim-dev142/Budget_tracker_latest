@@ -10,17 +10,51 @@ import '../../core/theme/app_reveal.dart';
 import '../../core/theme/fluid_motion.dart';
 import '../insights/insights_models.dart';
 import 'ask_data.dart';
+import 'ask_suggestions.dart';
 
-const List<String> kAskSuggestions = [
-  'Why is my Remaining low?',
-  'Summarise this month',
-  'Where did my money go?',
-  'Compare with last month',
-  'Any unusual spending?',
-  'Will I run low on cash?',
-  'How are my debts?',
-  'Am I on track with my goals?',
-  'Where do I find the PDF report?',
+/// The first suggestions shown before anything is typed.
+final List<String> kAskSuggestions = [for (final s in kAskPool) s.text];
+
+/// The suggestion questions, grouped so the first screen shows a few topic
+/// buttons instead of a long list. Every question in [kAskPool] sits in exactly
+/// one group, so none of them is lost.
+class AskGroup {
+  const AskGroup(this.title, this.icon, this.questions);
+  final String title;
+  final IconData icon;
+  final List<String> questions;
+}
+
+const List<AskGroup> kAskGroups = [
+  AskGroup('This month', Icons.calendar_month_rounded, [
+    'Summarise this month',
+    'Why is my Remaining low?',
+    'How much did I spend this month?',
+    'Compare with last month',
+  ]),
+  AskGroup('Spending & income', Icons.pie_chart_rounded, [
+    'Where did my money go?',
+    'What was my biggest expense?',
+    'Any unusual spending?',
+    'Which subscriptions repeat?',
+    'How much income did I get?',
+  ]),
+  AskGroup('Saving & accounts', Icons.savings_rounded, [
+    'How much did I save?',
+    'Am I on track with my goals?',
+    'What are my account balances?',
+  ]),
+  AskGroup('Debts & bills', Icons.receipt_long_rounded, [
+    'How are my debts?',
+    'How much do I owe on my credit cards?',
+    'Which bills are upcoming?',
+    'Will I run low on cash?',
+  ]),
+  AskGroup('Help with the app', Icons.help_outline_rounded, [
+    'Where do I find the PDF report?',
+    'How do I add a missed bank alert?',
+    'Can I stop CalBudget reading my SMS?',
+  ]),
 ];
 
 class AskScreen extends ConsumerStatefulWidget {
@@ -96,30 +130,42 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                         key: ValueKey('ask-msg-$i'),
                         duration: const Duration(milliseconds: 300),
                         dy: 10,
-                        child: _Bubble(message: state.messages[i]),
+                        child: _Bubble(
+                          message: state.messages[i],
+                          onAsk: state.busy ? null : _send,
+                        ),
                       );
                     },
                   ),
           ),
-          if (state.messages.isNotEmpty)
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: kAskSuggestions.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => ActionChip(
-                  label: Text(kAskSuggestions[i]),
-                  onPressed: state.busy
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          _send(kAskSuggestions[i]);
-                        },
+          // Suggestion chips above the keyboard. They re-rank as the user types,
+          // so "bill" brings up the bills and debts questions first.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _controller,
+            builder: (_, value, __) {
+              final typing = value.text.trim().isNotEmpty;
+              if (state.messages.isEmpty && !typing) return const SizedBox.shrink();
+              final chips = rankSuggestions(value.text);
+              return SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: chips.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => ActionChip(
+                    label: Text(chips[i]),
+                    onPressed: state.busy
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            _send(chips[i]);
+                          },
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
+          ),
           SafeArea(
             top: false,
             child: Padding(
@@ -171,6 +217,38 @@ class _Intro extends StatelessWidget {
   const _Intro({required this.onPick});
   final ValueChanged<String> onPick;
 
+  /// The questions of one topic, in a sheet. Tapping one asks it.
+  void _openGroup(BuildContext context, AskGroup g) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(g.title,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            for (final q in g.questions)
+              ListTile(
+                title: Text(q),
+                trailing: const Icon(Icons.north_east_rounded, size: 18),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.pop(sheet);
+                  onPick(q);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -210,32 +288,104 @@ class _Intro extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < kAskSuggestions.length; i++)
-              AppReveal(
-                delay: Duration(milliseconds: 160 + 60 * (i < 8 ? i : 8)),
-                dy: 8,
-                child: ActionChip(
-                  label: Text(kAskSuggestions[i]),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    onPick(kAskSuggestions[i]);
-                  },
-                ),
-              ),
-          ],
+        AppReveal(
+          delay: const Duration(milliseconds: 160),
+          dy: 8,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              avatar: Icon(Icons.bolt_rounded, size: 18, color: cs.primary),
+              label: const Text('Summarise this month'),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                onPick('Summarise this month');
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, box) {
+            final w = (box.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < kAskGroups.length; i++)
+                  AppReveal(
+                    delay: Duration(milliseconds: 200 + 60 * i),
+                    dy: 8,
+                    child: SizedBox(
+                      width: w,
+                      child: _TopicTile(
+                        group: kAskGroups[i],
+                        onTap: () => _openGroup(context, kAskGroups[i]),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
     );
   }
 }
 
+class _TopicTile extends StatelessWidget {
+  const _TopicTile({required this.group, required this.onTap});
+  final AskGroup group;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 96),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(group.icon, size: 20, color: cs.primary),
+                ),
+                const SizedBox(height: 10),
+                Text(group.title,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, height: 1.2)),
+                const SizedBox(height: 2),
+                Text('${group.questions.length} questions',
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatefulWidget {
-  const _Bubble({required this.message});
+  const _Bubble({required this.message, this.onAsk});
   final AskMessage message;
+
+  /// Sends a suggested question. Null while an answer is being worked out.
+  final ValueChanged<String>? onAsk;
 
   @override
   State<_Bubble> createState() => _BubbleState();
@@ -319,6 +469,28 @@ class _BubbleState extends State<_Bubble> {
                         'checked against them.'
                     : 'Calculated by CalBudget from your own entries.',
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            ],
+            if (m.suggestions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Did you mean one of these?',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final q in m.suggestions)
+                    ActionChip(
+                      label: Text(q),
+                      onPressed: widget.onAsk == null
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              widget.onAsk!(q);
+                            },
+                    ),
+                ],
               ),
             ],
             if (m.openPath != null) ...[

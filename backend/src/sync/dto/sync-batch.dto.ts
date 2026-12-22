@@ -101,6 +101,12 @@ export class SyncCreditCardDto {
   @IsInt()
   @Min(0)
   minPaymentPaise?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(31)
+  dueDay?: number | null;
 }
 
 export class SyncCardTransactionDto {

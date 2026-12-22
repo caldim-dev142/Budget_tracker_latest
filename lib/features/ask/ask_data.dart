@@ -8,6 +8,7 @@
 // switches off (the default) nothing leaves the phone.
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/security/secure_store.dart';
@@ -26,6 +27,7 @@ import '../recurring/presentation/recurring_inputs.dart';
 import '../recurring/providers/recurring_providers.dart';
 import 'ask_queries.dart';
 import 'ask_scope.dart';
+import 'ask_suggestions.dart';
 
 // ---------------------------------------------------------------------------
 // Consent. Both switches are off until the user turns them on.
@@ -215,7 +217,8 @@ class AskMessage {
         reworded = null,
         note = null,
         openPath = null,
-        openLabel = null;
+        openLabel = null,
+        suggestions = const [];
 
   const AskMessage.answer({
     required this.text,
@@ -224,6 +227,7 @@ class AskMessage {
     this.note,
     this.openPath,
     this.openLabel,
+    this.suggestions = const [],
   }) : isUser = false;
 
   final bool isUser;
@@ -243,6 +247,9 @@ class AskMessage {
   /// A screen the answer talks about, with the button label ("Open ...").
   final String? openPath;
   final String? openLabel;
+
+  /// Tappable questions shown under the answer when the question was too vague.
+  final List<String> suggestions;
 }
 
 class AskState {
@@ -381,6 +388,7 @@ class AskController extends StateNotifier<AskState> {
     if (req == null || !req.isKnown) {
       return AskMessage.answer(
         text: kCantAnswer,
+        suggestions: closestQuestions(question),
         note: note ??
             (consent.understanding
                 ? null
@@ -424,10 +432,14 @@ class AskController extends StateNotifier<AskState> {
   /// containing any amount or percentage is withheld.
   Future<AskMessage> _generalAnswer(String question, AskClient client) async {
     final r = await client.answer(question);
-    if (r == null) return const AskMessage.answer(text: kCantAnswer);
+    if (r == null) {
+      return AskMessage.answer(text: kCantAnswer, suggestions: closestQuestions(question));
+    }
     if (r.refused) return const AskMessage.answer(text: kRefusal);
     final text = r.text.trim();
-    if (text.isEmpty) return const AskMessage.answer(text: kCantAnswer);
+    if (text.isEmpty) {
+      return AskMessage.answer(text: kCantAnswer, suggestions: closestQuestions(question));
+    }
     if (!_hasNoFigures(text)) {
       return const AskMessage.answer(
         text: 'The AI reply was withheld because it contained figures that '
@@ -527,6 +539,16 @@ class AskController extends StateNotifier<AskState> {
     return out;
   }
 
+  /// The active accounts and what each holds now. Read-only.
+  Future<List<AccountBalance>> _accountBalances() async {
+    final hh = _ref.read(authStateProvider).valueOrNull?.householdId ?? 'local';
+    final db = _ref.read(appDatabaseProvider);
+    final rows = await (db.select(db.accountsTable)
+          ..where((a) => a.householdId.equals(hh) & a.isActive.equals(true)))
+        .get();
+    return [for (final a in rows) AccountBalance(a.name, a.currentBalancePaise)];
+  }
+
   Future<InsightReport> _compute(AskRequest req, YearMonth month) async {
     switch (req.intent) {
       case AskIntent.cashFlow:
@@ -535,6 +557,8 @@ class AskController extends StateNotifier<AskState> {
         return _ref.read(debtInsightProvider.future);
       case AskIntent.goals:
         return _ref.read(goalInsightProvider.future);
+      case AskIntent.accountBalances:
+        return AskAnswers.accountBalances(await _accountBalances());
       case AskIntent.recurringOverview:
         final rules = await _ref.read(recurringRulesProvider.future);
         final names = await _ref.read(recurringCategoryNamesProvider.future);
@@ -593,6 +617,10 @@ class AskController extends StateNotifier<AskState> {
         return InsightsEngine.duplicateCharges(inputs.entries);
       case AskIntent.incomeTotal:
         return AskQueries.incomeTotal(inputs.current);
+      case AskIntent.totalSpend:
+        return AskAnswers.totalSpend(inputs.current, previous: inputs.previous);
+      case AskIntent.totalSaved:
+        return AskAnswers.totalSaved(inputs.current, previous: inputs.previous);
       default:
         return const InsightReport(title: '', lines: []);
     }

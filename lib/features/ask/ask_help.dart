@@ -279,6 +279,88 @@ const List<HelpTopic> kHelpTopics = [
         'flow, debts and goals. I can also tell you where to find things in '
         'the app. Try the suggestions below.',
   ),
+  HelpTopic(
+    id: 'bank_alerts',
+    keywords: [
+      'bank alert', 'bank alerts', 'auto alert*', 'review and add',
+      'alerts auto',
+    ],
+    title: 'Bank alerts (auto)',
+    answer: 'Bank alerts (auto), in the More tab, lists the payments your bank '
+        'told you about, one card for each. A card shows who, how much and '
+        'when. Tap Review and add to save it: CalBudget opens the right '
+        'section (Income, Savings, Protection or Expense) and suggests a '
+        'category, and you can change either before saving. Tap Dismiss to '
+        'drop an alert you do not want.',
+    path: '/more/bank-alerts',
+  ),
+  HelpTopic(
+    id: 'bank_alert_missing',
+    keywords: [
+      'bank alert', 'bank alerts', 'bank alert missing', 'alert missing',
+      'alerts missing', 'alert not show', 'alert not showing',
+      'alerts not showing', 'missed alert', 'missed bank alert',
+      'missed a message', 'message not read', 'message not showing',
+      'message not show', 'was not read', 'not read', 'did not read', 'did not show', 'not captured',
+      'hidden message', 'hidden alert', 'hidden by android', 'not reading',
+      'sensitive*',
+    ],
+    title: 'Bank alerts (auto)',
+    answer: 'The usual reason is that Android hid the message text from apps. '
+        'It does this for some bank messages it treats as sensitive, for '
+        'example ones with codes, and CalBudget cannot read hidden text. '
+        'You can still add it: copy the SMS, open Bank alerts (auto) and tap '
+        '"Add one I copied". You can also share the SMS to CalBudget. '
+        'If no alert ever shows, check that Notification access is switched '
+        'on for CalBudget in your phone settings.',
+    path: '/more/bank-alerts',
+  ),
+  HelpTopic(
+    id: 'bank_alert_duplicate',
+    keywords: [
+      'two alerts', 'duplicate alert', 'duplicate alerts', 'alert twice',
+      'alerts twice', 'same payment twice', 'two cards', 'double alert*',
+    ],
+    title: 'Bank alerts (auto)',
+    answer: 'Some banks send two messages for one payment. CalBudget joins '
+        'them into one card when they carry the same amount and the same '
+        'bank reference. If your bank leaves the reference out, you may see '
+        'two cards: save one and dismiss the other.',
+    path: '/more/bank-alerts',
+  ),
+  HelpTopic(
+    id: 'bank_alert_category',
+    keywords: [
+      'wrong category', 'wrong section', 'wrong type', 'change category',
+      'change the category', 'suggested category', 'change the type',
+      'savings instead', 'bank alert category',
+    ],
+    title: 'Auto-categorise',
+    answer: 'CalBudget suggests a section and category from words in the '
+        'message, such as mutual fund, insurance or salary. If it is wrong, '
+        'change the type or the category on the Review and add screen before '
+        'you save. An entry you already saved can be opened and changed the '
+        'same way. To make your own choice stick, add a rule in '
+        'Auto-categorise (More tab): your rules are used before the '
+        'suggestions.',
+    path: '/more/category-rules',
+  ),
+  HelpTopic(
+    id: 'bank_alert_access',
+    keywords: [
+      'read my sms', 'reading my sms', 'read my messages', 'read sms',
+      'sms permission', 'notification access', 'do you read my',
+      'does it read', 'stop reading', 'turn off bank alert*',
+    ],
+    title: 'Bank alerts (auto)',
+    answer: 'CalBudget does not open your SMS inbox. It only sees bank '
+        'notifications that Android shows to it, through Notification '
+        'access, and only the ones that look like payments. The alert text '
+        'stays on your phone, and only an entry you choose to add is saved '
+        'and synced like any other entry. You can switch this off at any '
+        'time in your phone settings under Notification access.',
+    path: '/more/bank-alerts',
+  ),
 ];
 
 String _norm(String s) {

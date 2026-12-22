@@ -3,7 +3,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AccountsService } from './accounts.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { HouseholdGuard } from '../auth/guards/household.guard';
-import { HouseholdWriteGuard } from '../auth/guards/household-write.guard';
+import { HouseholdWriteGuard, HouseholdOwnerGuard } from '../auth/guards/household-write.guard';
 import { CreateAccountDto, UpdateAccountBalanceDto } from './dto/account.dto';
 
 @ApiTags('accounts')
@@ -19,14 +19,18 @@ export class AccountsController {
     return this.accountsService.findAll(req.user.householdId);
   }
 
+  // Members may not manage accounts: owner only (the app already hides this;
+  // the server must refuse it too).
   @Post()
-  @ApiOperation({ summary: 'Create a new account' })
+  @UseGuards(HouseholdOwnerGuard)
+  @ApiOperation({ summary: 'Create a new account (owner only)' })
   createAccount(@Req() req: any, @Body() body: CreateAccountDto) {
     return this.accountsService.createAccount(req.user.householdId, body.name, body.type as 'bank' | 'cash', body.balancePaise);
   }
 
   @Patch(':id/balance')
-  @ApiOperation({ summary: 'Update/reconcile account balance' })
+  @UseGuards(HouseholdOwnerGuard)
+  @ApiOperation({ summary: 'Update/reconcile account balance (owner only)' })
   updateBalance(
     @Req() req: any,
     @Param('id') id: string,

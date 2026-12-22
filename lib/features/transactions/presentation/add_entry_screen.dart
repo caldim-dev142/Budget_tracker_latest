@@ -33,7 +33,11 @@ import '../duplicate_check.dart';
 /// Values to pre-fill a NEW entry with (e.g. from a pasted bank SMS). The user
 /// still reviews and saves; nothing is written until they tap Save.
 class EntryPrefill {
-  const EntryPrefill({this.amountPaise, this.note, this.date, this.categoryId});
+  const EntryPrefill({this.amountPaise, this.note, this.date, this.categoryId, this.noDefaultCategory = false});
+
+  /// When true and no category is given, leave the category empty so the user
+  /// picks it, instead of silently using the first one in the list.
+  final bool noDefaultCategory;
   final int? amountPaise;
   final String? note;
   final DateTime? date;
@@ -149,7 +153,8 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
   Future<void> _autoPreselectCategory() async {
     try {
       final categories = await ref.read(activeCategoriesProvider(_kind).future);
-      if (categories.isNotEmpty && mounted && _selectedCategoryId == null) {
+      final keepBlank = widget.entryId == null && (widget.prefill?.noDefaultCategory ?? false);
+      if (categories.isNotEmpty && mounted && _selectedCategoryId == null && !keepBlank) {
         setState(() {
           _selectedCategoryId = categories.first.id;
           _selectedCategoryName = categories.first.name;
