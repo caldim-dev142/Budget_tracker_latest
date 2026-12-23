@@ -19,6 +19,7 @@ import '../../settings/providers/settings_providers.dart';
 import '../providers/transactions_providers.dart';
 import '../../household/household_role.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// S4 — Transactions list (doc 09 S4).
 /// MonthSwitcher + segmented filter + grouped-by-day list + search + delete.
@@ -189,7 +190,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
-              color: const Color(0xFF00A887),
+              color: LayerPalette.income,
               borderRadius: BorderRadius.circular(20),
             ),
             labelColor: Colors.white,
@@ -388,7 +389,7 @@ class _EntriesList extends ConsumerWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF78909C),
+                    color: LayerPalette.reserves,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -471,11 +472,11 @@ class _EntryTile extends ConsumerWidget {
         : categoryIcon(rawCatName.isNotEmpty ? rawCatName : catName, entry.kind);
 
     final Color amountColor = switch (entry.kind) {
-      'income' => const Color(0xFF00A887),
-      'adjustment' => const Color(0xFFFB8C00),
-      'saving' => const Color(0xFF10B981),
-      'protection' => const Color(0xFFF59E0B),
-      _ => const Color(0xFFEF4444),
+      'income' => LayerPalette.income,
+      'adjustment' => LayerPalette.adjustments,
+      'saving' => LayerPalette.saving,
+      'protection' => LayerPalette.protection,
+      _ => LayerPalette.spending,
     };
 
     final formattedDate = formatDateShort(entry.entryDate.toUtc(), tzOffset);

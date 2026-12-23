@@ -39,6 +39,26 @@ final isCurrentMonthClosedProvider = StreamProvider<bool>((ref) {
   });
 });
 
+/// Reserves shown in the waterfall for the month being viewed.
+///
+/// Today's credit-card outstanding and open receivables are live, today-only
+/// numbers, so they belong to the CURRENT month only. A closed month keeps the
+/// reserves it was closed with. Any other month (past without a close, or
+/// future) gets only its own fund and manual reserves.
+int dashboardReservesPaise({
+  required bool isCurrentMonth,
+  required bool isClosed,
+  int? closedSnapshotReservesPaise,
+  required int fundReservesPaise,
+  required int manualReservesPaise,
+  required int ccOutstandingPaise,
+  required int returnAwaitedPaise,
+}) {
+  if (isClosed && closedSnapshotReservesPaise != null) return closedSnapshotReservesPaise;
+  final base = fundReservesPaise + manualReservesPaise;
+  return isCurrentMonth ? base + ccOutstandingPaise - returnAwaitedPaise : base;
+}
+
 class DashboardVM {
   final WaterfallResult waterfall;
   final List<LayerBudget> layerBudgets;
@@ -178,10 +198,15 @@ final dashboardProvider =
     final int manualReservesPaise =
         reserveLines.fold<int>(0, (s, r) => s + r.amountPaise);
     // B3: Total Reserve pool includes sinking funds opening reserves + manual reserve lines + CC outstanding - return awaited
-    final reservesSetAsidePaise = fundReservesPaise +
-        manualReservesPaise +
-        ccOutstandingPaise -
-        returnAwaitedPaise;
+    final reservesSetAsidePaise = dashboardReservesPaise(
+      isCurrentMonth: ym == YearMonth.now(),
+      isClosed: snap?.status == 'closed',
+      closedSnapshotReservesPaise: snap?.reservesPaise,
+      fundReservesPaise: fundReservesPaise,
+      manualReservesPaise: manualReservesPaise,
+      ccOutstandingPaise: ccOutstandingPaise,
+      returnAwaitedPaise: returnAwaitedPaise,
+    );
 
     final budgets = await (db.select(db.budgetsTable)..where((b) {
       final cond = b.yearMonth.equals(ym.toString()) & b.householdId.equals(householdId);

@@ -21,6 +21,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 import '../../transactions/providers/transactions_providers.dart';
 import '../copy/budget_copy_screen.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -82,7 +83,7 @@ class BudgetScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
-              color: const Color(0xFF00A887),
+              color: LayerPalette.income,
               borderRadius: BorderRadius.circular(20),
             ),
             labelColor: Colors.white,
@@ -945,11 +946,11 @@ class _BudgetGroupCard extends ConsumerWidget {
                             child: Row(
                               children: [
                                 Icon(Icons.favorite_border_rounded, size: 16,
-                                    color: cat.needOrWant == 'want' ? Colors.purple : null),
+                                    color: cat.needOrWant == 'want' ? LayerPalette.protection : null),
                                 const SizedBox(width: 8),
                                 Text('Mark as Want',
                                     style: TextStyle(
-                                        color: cat.needOrWant == 'want' ? Colors.purple : null,
+                                        color: cat.needOrWant == 'want' ? LayerPalette.protection : null,
                                         fontWeight: cat.needOrWant == 'want' ? FontWeight.bold : null)),
                               ],
                             ),

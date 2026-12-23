@@ -91,7 +91,7 @@ class ReportsScreen extends ConsumerWidget {
                                 alignment: Alignment.centerLeft,
                                 child: MoneyText(
                                   vm.waterfall.income,
-                                  style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.w800, fontSize: 18),
+                                  style: const TextStyle(color: Color(0xFF5EEAD4), fontWeight: FontWeight.w800, fontSize: 18),
                                 ),
                               ),
                             ],
@@ -116,7 +116,7 @@ class ReportsScreen extends ConsumerWidget {
                                 alignment: Alignment.centerLeft,
                                 child: MoneyText(
                                   vm.waterfall.spending,
-                                  style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w800, fontSize: 18),
+                                  style: const TextStyle(color: Color(0xFFFDA4AF), fontWeight: FontWeight.w800, fontSize: 18),
                                 ),
                               ),
                             ],
@@ -142,7 +142,7 @@ class ReportsScreen extends ConsumerWidget {
                                 child: MoneyText(
                                   vm.waterfall.remaining,
                                   style: TextStyle(
-                                    color: vm.waterfall.remaining.isNegative ? const Color(0xFFFF8A80) : Colors.white,
+                                    color: vm.waterfall.remaining.isNegative ? Color(0xFFFDA4AF) : Colors.white,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 18,
                                   ),

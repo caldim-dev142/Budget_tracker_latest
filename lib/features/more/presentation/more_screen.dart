@@ -16,6 +16,7 @@ import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/theme/app_reveal.dart';
 import '../../../core/i18n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 
 
 class MoreScreen extends ConsumerStatefulWidget {
@@ -366,7 +367,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         title: 'Net Worth',
         subtitle: 'Assets minus liabilities',
         icon: Icons.account_balance_wallet_outlined,
-        color: Colors.green.shade700,
+        color: LayerPalette.income,
         path: '/more/net-worth',
       ),
       _MoreItem(

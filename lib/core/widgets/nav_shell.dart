@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../shared/widgets/pressable_scale.dart';
 import '../i18n/app_strings.dart';
 import '../../features/household/household_role.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Bottom navigation shell wrapping all main screens (doc 09).
 /// Tab order: Dashboard · Transactions · Budget · Reports · More
@@ -72,7 +73,7 @@ class NavShell extends ConsumerWidget {
           destinations: _tabs
               .map(
                 (t) => NavigationDestination(
-                  icon: Icon(t.icon, color: const Color(0xFF78909C)),
+                  icon: Icon(t.icon, color: LayerPalette.reserves),
                   selectedIcon: Icon(t.activeIcon, color: const Color(0xFF0F766E)),
                   label: tr(lang, t.label),
                 ),

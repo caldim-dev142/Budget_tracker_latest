@@ -12,6 +12,7 @@ import '../../../data/local/database.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/transactions_providers.dart';
 import 'entry_filter.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _savedKey = 'saved_search_filters_v1';
 const _maxShown = 300;
@@ -391,7 +392,7 @@ class _AdvancedSearchScreenState extends ConsumerState<AdvancedSearchScreen> {
             ),
             trailing: Text(
               '${isIn ? '+' : '−'}${MoneyFormatter.formatCompact(Money(e.amountPaise.abs()))}',
-              style: TextStyle(fontWeight: FontWeight.w700, color: isIn ? Colors.green.shade700 : cs.onSurface),
+              style: TextStyle(fontWeight: FontWeight.w700, color: isIn ? LayerPalette.income : cs.onSurface),
             ),
             onTap: () => context.push('/transactions/${e.id}/edit'),
           );

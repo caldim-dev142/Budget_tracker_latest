@@ -235,6 +235,20 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
 }
 
 /// Semantic layer colour tokens per doc 08 §2.
+/// One colour per money layer, for charts, legends, chips and icons.
+/// Mid-tones that read on both light and dark backgrounds. Use these instead
+/// of picking a green, red or purple per screen, so a layer looks the same
+/// everywhere in the app.
+class LayerPalette {
+  LayerPalette._();
+  static const income = Color(0xFF0D9488); // teal
+  static const spending = Color(0xFFE11D48); // rose
+  static const protection = Color(0xFF6366F1); // indigo
+  static const saving = Color(0xFFD97706); // amber
+  static const adjustments = Color(0xFF14B8A6); // light teal
+  static const reserves = Color(0xFF78716C); // warm grey
+}
+
 class AppLayerColors extends ThemeExtension<AppLayerColors> {
   final Color income;
   final Color spending;

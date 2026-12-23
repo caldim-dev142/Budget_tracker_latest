@@ -14,6 +14,7 @@ import 'insights_engine.dart';
 import 'insights_models.dart';
 import 'number_guard.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../core/theme/app_theme.dart';
 
 class InsightsScreen extends ConsumerStatefulWidget {
   const InsightsScreen({super.key});
@@ -232,7 +233,7 @@ class _ReportCard extends StatelessWidget {
       };
 
   Color _color(InsightTone t, ColorScheme cs) => switch (t) {
-        InsightTone.good => const Color(0xFF1E8E5A),
+        InsightTone.good => LayerPalette.income,
         InsightTone.watch => const Color(0xFFF2A93B),
         InsightTone.info => cs.onSurfaceVariant,
       };

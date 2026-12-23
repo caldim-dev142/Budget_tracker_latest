@@ -10,6 +10,7 @@ import 'recurring_due_card.dart';
 import 'recurring_rule_editor.dart';
 import '../../../core/theme/app_reveal.dart';
 import '../../../shared/widgets/app_states.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Recurring transactions: list, pause / resume, edit, delete, and the
 /// pending reminders that need Confirm / Skip.
@@ -130,7 +131,7 @@ class _RuleTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final isIncome = rule.kind == 'income';
-    final amountColor = isIncome ? Colors.green.shade700 : cs.onSurface;
+    final amountColor = isIncome ? LayerPalette.income : cs.onSurface;
     final title = (rule.note != null && rule.note!.trim().isNotEmpty)
         ? rule.note!.trim()
         : (categoryName ?? 'Recurring');
@@ -147,10 +148,10 @@ class _RuleTile extends ConsumerWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
         leading: CircleAvatar(
-          backgroundColor: (isIncome ? Colors.green : cs.primary).withValues(alpha: 0.12),
+          backgroundColor: (isIncome ? LayerPalette.income : cs.primary).withValues(alpha: 0.12),
           child: Icon(
             rule.isActive ? Icons.event_repeat_rounded : Icons.pause_rounded,
-            color: isIncome ? Colors.green.shade700 : cs.primary,
+            color: isIncome ? LayerPalette.income : cs.primary,
             size: 20,
           ),
         ),

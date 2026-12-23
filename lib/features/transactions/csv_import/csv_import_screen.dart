@@ -25,6 +25,7 @@ import 'pdf_text_extractor.dart';
 import '../../household/household_role.dart';
 import '../../recurring/presentation/recurring_rule_editor.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _maxFileBytes = 10 * 1024 * 1024; // 10 MB
 
@@ -908,7 +909,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                       '${isIncome ? '+' : '−'}${MoneyFormatter.formatCompact(Money(r.amountPaise))}',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: isIncome ? Colors.green.shade700 : cs.onSurface,
+                        color: isIncome ? LayerPalette.income : cs.onSurface,
                       ),
                     ),
                   )

@@ -15,6 +15,7 @@ import '../../../data/local/database.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/services/sync_service.dart';
 import '../goal_plan.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -510,7 +511,7 @@ class _GoalPlanLine extends ConsumerWidget {
         return const SizedBox.shrink();
       case GoalPlanStatus.reached:
         message = 'Goal reached';
-        color = Colors.green.shade700;
+        color = LayerPalette.income;
         icon = Icons.check_circle_rounded;
       case GoalPlanStatus.noDate:
         message = plan.projectedFinish == null
@@ -522,7 +523,7 @@ class _GoalPlanLine extends ConsumerWidget {
         icon = Icons.warning_amber_rounded;
       case GoalPlanStatus.onTrack:
         message = 'On track: needs ${MoneyFormatter.formatCompact(Money(plan.neededPerMonthPaise!))}/month until ${_monthYear.format(goal.targetDate!.toLocal())}.';
-        color = Colors.green.shade700;
+        color = LayerPalette.income;
         icon = Icons.trending_up_rounded;
       case GoalPlanStatus.behind:
         final months = plan.monthsLeft!;

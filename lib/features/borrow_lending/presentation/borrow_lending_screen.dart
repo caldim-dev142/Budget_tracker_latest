@@ -12,6 +12,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/borrow_lending_providers.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Dedicated Borrow & Lending module screen.
 /// Tab 1: Lent Out (Receivables — money you are owed)
@@ -73,8 +74,8 @@ class _BorrowLendingScreenState extends ConsumerState<BorrowLendingScreen>
               icon: const Icon(Icons.add_rounded),
               label: Text(_tabController.index == 0 ? 'Lent Money' : 'Borrowed Money'),
               backgroundColor: _tabController.index == 0
-                  ? const Color(0xFF00897B)
-                  : const Color(0xFFEF4444),
+                  ? LayerPalette.income
+                  : LayerPalette.spending,
             )
           : null,
       body: Column(
@@ -160,7 +161,7 @@ class _SummaryHeader extends StatelessWidget {
                 child: _SummaryMetric(
                   label: 'Total Lent',
                   amount: Money(summary.totalLentPaise),
-                  color: const Color(0xFF69F0AE),
+                  color: Color(0xFF5EEAD4),
                   count: summary.openLentCount,
                   countLabel: 'open',
                 ),
@@ -170,7 +171,7 @@ class _SummaryHeader extends StatelessWidget {
                 child: _SummaryMetric(
                   label: 'Total Borrowed',
                   amount: Money(summary.totalBorrowedPaise),
-                  color: const Color(0xFFFF8A80),
+                  color: Color(0xFFFDA4AF),
                   count: summary.openBorrowedCount,
                   countLabel: 'pending',
                 ),
@@ -181,8 +182,8 @@ class _SummaryHeader extends StatelessWidget {
                   label: 'Net Position',
                   amount: Money(summary.netPositionPaise),
                   color: summary.netPositionPaise >= 0
-                      ? const Color(0xFF69F0AE)
-                      : const Color(0xFFFF8A80),
+                      ? Color(0xFF5EEAD4)
+                      : Color(0xFFFDA4AF),
                 ),
               ),
             ],
@@ -259,7 +260,7 @@ class _LentOutTab extends ConsumerWidget {
             icon: Icons.call_made_rounded,
             title: 'No Money Lent',
             subtitle: 'Money you lend to others will appear here.',
-            color: Color(0xFF00897B),
+            color: LayerPalette.income,
           );
         }
         return ListView.builder(
@@ -304,7 +305,7 @@ class _BorrowedTab extends ConsumerWidget {
             icon: Icons.call_received_rounded,
             title: 'No Borrowed Money',
             subtitle: 'Money you owe to others will appear here.',
-            color: Color(0xFFEF4444),
+            color: LayerPalette.spending,
           );
         }
         return ListView.builder(
@@ -343,7 +344,7 @@ class _HistoryTab extends ConsumerWidget {
         icon: Icons.history_rounded,
         title: 'No History Yet',
         subtitle: 'Borrow and lending records will appear here.',
-        color: Color(0xFF78909C),
+        color: LayerPalette.reserves,
       );
     }
 
@@ -354,7 +355,7 @@ class _HistoryTab extends ConsumerWidget {
           _SectionHeader(
             label: 'Money Lent (${receivables.length})',
             icon: Icons.call_made_rounded,
-            color: const Color(0xFF00897B),
+            color: LayerPalette.income,
           ),
           ...receivables.map(
             (r) => _HistoryReceivableTile(item: r, householdId: householdId),
@@ -365,7 +366,7 @@ class _HistoryTab extends ConsumerWidget {
           _SectionHeader(
             label: 'Money Borrowed (${bills.length})',
             icon: Icons.call_received_rounded,
-            color: const Color(0xFFEF4444),
+            color: LayerPalette.spending,
           ),
           ...bills.map(
             (b) => _HistoryBillTile(item: b, householdId: householdId),
@@ -394,7 +395,7 @@ class _ReceivableCard extends ConsumerWidget {
         direction: DismissDirection.startToEnd,
         background: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF00897B),
+            color: LayerPalette.income,
             borderRadius: BorderRadius.circular(18),
           ),
           padding: const EdgeInsets.only(left: 20),
@@ -439,11 +440,11 @@ class _ReceivableCard extends ConsumerWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00897B).withValues(alpha: 0.12),
+                    color: LayerPalette.income.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.person_outline_rounded,
-                      color: Color(0xFF00897B), size: 22),
+                      color: LayerPalette.income, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -459,12 +460,12 @@ class _ReceivableCard extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF00897B).withValues(alpha: 0.12),
+                              color: LayerPalette.income.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text('Open',
                                 style: TextStyle(
-                                    color: Color(0xFF00897B),
+                                    color: LayerPalette.income,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 11)),
                           ),
@@ -488,14 +489,14 @@ class _ReceivableCard extends ConsumerWidget {
                         style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
-                            color: Color(0xFF00897B))),
+                            color: LayerPalette.income)),
                     const SizedBox(height: 4),
                     Text('Lent',
                         style: TextStyle(
                             color: cs.onSurfaceVariant, fontSize: 11)),
                     const SizedBox(height: 6),
                     _RepayPartButton(
-                      color: const Color(0xFF00897B),
+                      color: LayerPalette.income,
                       onTap: () => _showRepayPartDialog(
                         context,
                         ref,
@@ -620,11 +621,11 @@ class _PlannedBillCard extends ConsumerWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    color: LayerPalette.spending.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.receipt_long_rounded,
-                      color: Color(0xFFEF4444), size: 22),
+                      color: LayerPalette.spending, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -640,12 +641,12 @@ class _PlannedBillCard extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                              color: LayerPalette.spending.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text('Pending',
                                 style: TextStyle(
-                                    color: Color(0xFFEF4444),
+                                    color: LayerPalette.spending,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 11)),
                           ),
@@ -669,14 +670,14 @@ class _PlannedBillCard extends ConsumerWidget {
                         style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
-                            color: Color(0xFFEF4444))),
+                            color: LayerPalette.spending)),
                     const SizedBox(height: 4),
                     Text('Owed',
                         style: TextStyle(
                             color: cs.onSurfaceVariant, fontSize: 11)),
                     const SizedBox(height: 6),
                     _RepayPartButton(
-                      color: const Color(0xFFEF4444),
+                      color: LayerPalette.spending,
                       onTap: () => _showRepayPartDialog(
                         context,
                         ref,
@@ -811,7 +812,7 @@ class _HistoryReceivableTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isReturned = item.status == 'returned';
-    final statusColor = isReturned ? const Color(0xFF00897B) : const Color(0xFF00897B);
+    final statusColor = isReturned ? LayerPalette.income : LayerPalette.income;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -847,13 +848,13 @@ class _HistoryReceivableTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
-                color: (isReturned ? const Color(0xFF00897B) : const Color(0xFF00897B)).withValues(alpha: 0.12),
+                color: (isReturned ? LayerPalette.income : LayerPalette.income).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 isReturned ? 'Returned' : 'Open',
                 style: TextStyle(
-                  color: isReturned ? const Color(0xFF00897B) : const Color(0xFF00897B),
+                  color: isReturned ? LayerPalette.income : LayerPalette.income,
                   fontWeight: FontWeight.w700,
                   fontSize: 11,
                 ),
@@ -885,7 +886,7 @@ class _HistoryBillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isPaid = item.isPaid;
-    final statusColor = isPaid ? const Color(0xFF0F766E) : const Color(0xFFEF4444);
+    final statusColor = isPaid ? const Color(0xFF0F766E) : LayerPalette.spending;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1099,7 +1100,7 @@ class _AddReceivableSheetState extends ConsumerState<_AddReceivableSheet> {
                 width: 6,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00897B),
+                  color: LayerPalette.income,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -1321,7 +1322,7 @@ class _AddPlannedBillSheetState extends ConsumerState<_AddPlannedBillSheet> {
                 width: 6,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
+                  color: LayerPalette.spending,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),

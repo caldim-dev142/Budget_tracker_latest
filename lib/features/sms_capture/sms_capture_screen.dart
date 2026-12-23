@@ -15,6 +15,7 @@ import '../transactions/providers/transactions_providers.dart';
 import 'sms_classifier.dart';
 import 'sms_parser.dart';
 import '../../core/theme/app_reveal.dart';
+import '../../core/theme/app_theme.dart';
 
 /// More → Add from bank SMS (Tier 2 #13). Paste (or share) one or more bank /
 /// UPI messages; each becomes a draft the user reviews in the normal Add
@@ -234,7 +235,7 @@ class _SmsCard extends ConsumerWidget {
                   '${income ? '+' : '−'}${MoneyFormatter.formatCompact(Money(sms.amountPaise!))}',
                   style: text.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: income ? Colors.green.shade700 : cs.onSurface,
+                    color: income ? LayerPalette.income : cs.onSurface,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -243,7 +244,7 @@ class _SmsCard extends ConsumerWidget {
                   visualDensity: VisualDensity.compact,
                 ),
                 const Spacer(),
-                if (added) Icon(Icons.check_circle_rounded, color: Colors.green.shade700),
+                if (added) Icon(Icons.check_circle_rounded, color: LayerPalette.income),
               ],
             ),
             if (sms.merchant != null) Text(sms.merchant!, style: text.titleSmall),

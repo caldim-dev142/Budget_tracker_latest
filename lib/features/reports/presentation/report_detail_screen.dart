@@ -12,6 +12,7 @@ import '../providers/report_filters_provider.dart';
 import '../providers/plan_distribution_lock_provider.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/input_formatters.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ReportDetailScreen extends ConsumerStatefulWidget {
   final String reportId;
@@ -565,13 +566,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
 
   Color _getCategoryColor(int index) {
     const colors = [
-      Color(0xFF00A887), // Teal
-      Color(0xFF8B5CF6), // Purple
-      Color(0xFFF59E0B), // Amber
-      Color(0xFFEF4444), // Red
-      Color(0xFF3B82F6), // Blue
-      Color(0xFFEC4899), // Pink
-      Color(0xFF10B981), // Emerald
+      Color(0xFF0D9488), // Teal
+      Color(0xFF6366F1), // Indigo
+      Color(0xFFD97706), // Amber
+      Color(0xFFE11D48), // Rose
+      Color(0xFF2DD4BF), // Light teal
+      Color(0xFFA78BFA), // Light indigo
+      Color(0xFF78716C), // Stone
     ];
     return colors[index % colors.length];
   }
@@ -1091,12 +1092,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         spots: List.generate(_trendsIncome.length, (i) => FlSpot(i.toDouble(), _trendsIncome[i])),
                         isCurved: true,
                         preventCurveOverShooting: true,
-                        color: const Color(0xFF00A887),
+                        color: LayerPalette.income,
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
                         belowBarData: BarAreaData(
                           show: true,
-                          color: const Color(0xFF00A887).withValues(alpha: 0.08),
+                          color: LayerPalette.income.withValues(alpha: 0.08),
                         ),
                       ),
                       // Spending Line
@@ -1104,12 +1105,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         spots: List.generate(_trendsSpending.length, (i) => FlSpot(i.toDouble(), _trendsSpending[i])),
                         isCurved: true,
                         preventCurveOverShooting: true,
-                        color: const Color(0xFF8B5CF6),
+                        color: LayerPalette.spending,
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
                         belowBarData: BarAreaData(
                           show: true,
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.08),
+                          color: LayerPalette.spending.withValues(alpha: 0.08),
                         ),
                       ),
                     ],
@@ -1120,9 +1121,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _DotLegendItem(color: Color(0xFF00A887), label: 'Inflow (Income)'),
+                  _DotLegendItem(color: LayerPalette.income, label: 'Inflow (Income)'),
                   SizedBox(width: 24),
-                  _DotLegendItem(color: Color(0xFF8B5CF6), label: 'Outflow (Spending)'),
+                  _DotLegendItem(color: LayerPalette.spending, label: 'Outflow (Spending)'),
                 ],
               ),
             ],
@@ -1133,7 +1134,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           children: [
             Expanded(
               child: _StatMetricCard(
-                dotColor: const Color(0xFF00A887),
+                dotColor: LayerPalette.income,
                 title: 'Avg Inflow',
                 amountStr: '₹${_avgIncome.toStringAsFixed(0)}',
                 badgeStr: _pctLabel(_halfOverHalfChange(_trendsIncome)),
@@ -1143,7 +1144,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _StatMetricCard(
-                dotColor: const Color(0xFF8B5CF6),
+                dotColor: LayerPalette.spending,
                 title: 'Avg Outflow',
                 amountStr: '₹${_avgSpending.toStringAsFixed(0)}',
                 badgeStr: _pctLabel(_halfOverHalfChange(_trendsSpending)),
@@ -1172,7 +1173,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               _SummaryItemRow(
                 label: 'Net Monthly Savings',
                 valueStr: '₹${_netSavings.toStringAsFixed(0)}',
-                valueColor: const Color(0xFF00A887),
+                valueColor: LayerPalette.income,
                 isBold: true,
               ),
             ],
@@ -1216,8 +1217,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 child: const Row(
                   children: [
                     Expanded(flex: 2, child: Text('Month', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-                    Expanded(flex: 3, child: Text('Income', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF00A887)))),
-                    Expanded(flex: 3, child: Text('Outflow', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF8B5CF6)))),
+                    Expanded(flex: 3, child: Text('Income', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: LayerPalette.income))),
+                    Expanded(flex: 3, child: Text('Outflow', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: LayerPalette.spending))),
                     Expanded(flex: 3, child: Text('Net', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                   ],
                 ),
@@ -1240,7 +1241,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         child: Text(
                           '₹${_trendsIncome[i].toStringAsFixed(0)}',
                           textAlign: TextAlign.right,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF00A887)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: LayerPalette.income),
                         ),
                       ),
                       Expanded(
@@ -1248,7 +1249,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         child: Text(
                           '₹${_trendsSpending[i].toStringAsFixed(0)}',
                           textAlign: TextAlign.right,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF8B5CF6)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: LayerPalette.spending),
                         ),
                       ),
                       Expanded(
@@ -1259,7 +1260,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: (_trendsIncome[i] - _trendsSpending[i]) >= 0 ? const Color(0xFF00A887) : Colors.red,
+                            color: (_trendsIncome[i] - _trendsSpending[i]) >= 0 ? LayerPalette.income : LayerPalette.spending,
                           ),
                         ),
                       ),
@@ -1283,7 +1284,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       child: Text(
                         '₹${totalInc.toStringAsFixed(0)}',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF00A887)),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: LayerPalette.income),
                       ),
                     ),
                     Expanded(
@@ -1291,7 +1292,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       child: Text(
                         '₹${totalSpe.toStringAsFixed(0)}',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF8B5CF6)),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: LayerPalette.spending),
                       ),
                     ),
                     Expanded(
@@ -1302,7 +1303,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
-                          color: totalNet >= 0 ? const Color(0xFF00A887) : Colors.red,
+                          color: totalNet >= 0 ? LayerPalette.income : LayerPalette.spending,
                         ),
                       ),
                     ),
@@ -1768,21 +1769,21 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                               centerSpaceRadius: 24,
                               sections: [
                                 PieChartSectionData(
-                                  color: const Color(0xFFEF4444),
+                                  color: LayerPalette.spending,
                                   value: _spendingPlanPct,
                                   title: '${_spendingPlanPct.toStringAsFixed(0)}%',
                                   radius: 30,
                                   titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                                 PieChartSectionData(
-                                  color: const Color(0xFF10B981),
+                                  color: LayerPalette.saving,
                                   value: _savingPlanPct,
                                   title: '${_savingPlanPct.toStringAsFixed(0)}%',
                                   radius: 30,
                                   titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                                 PieChartSectionData(
-                                  color: const Color(0xFFF59E0B),
+                                  color: LayerPalette.protection,
                                   value: _protectionPlanPct,
                                   title: '${_protectionPlanPct.toStringAsFixed(0)}%',
                                   radius: 30,
@@ -1817,21 +1818,21 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                               centerSpaceRadius: 24,
                               sections: [
                                 PieChartSectionData(
-                                  color: const Color(0xFFEF4444),
+                                  color: LayerPalette.spending,
                                   value: _spendingActualPct,
                                   title: '${_spendingActualPct.toStringAsFixed(0)}%',
                                   radius: 30,
                                   titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                                 PieChartSectionData(
-                                  color: const Color(0xFF10B981),
+                                  color: LayerPalette.saving,
                                   value: _savingActualPct,
                                   title: '${_savingActualPct.toStringAsFixed(0)}%',
                                   radius: 30,
                                   titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                                 PieChartSectionData(
-                                  color: const Color(0xFFF59E0B),
+                                  color: LayerPalette.protection,
                                   value: _protectionActualPct,
                                   title: '${_protectionActualPct.toStringAsFixed(0)}%',
                                   radius: 30,
@@ -1850,11 +1851,11 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _DotLegendItem(color: Color(0xFFEF4444), label: 'Spending'),
+                  _DotLegendItem(color: LayerPalette.spending, label: 'Spending'),
                   SizedBox(width: 16),
-                  _DotLegendItem(color: Color(0xFF10B981), label: 'Saving'),
+                  _DotLegendItem(color: LayerPalette.saving, label: 'Saving'),
                   SizedBox(width: 16),
-                  _DotLegendItem(color: Color(0xFFF59E0B), label: 'Protection'),
+                  _DotLegendItem(color: LayerPalette.protection, label: 'Protection'),
                 ],
               ),
             ],
@@ -1919,17 +1920,17 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        color: LayerPalette.income.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF10B981)),
+                          const Icon(Icons.check_circle_rounded, size: 12, color: LayerPalette.income),
                           const SizedBox(width: 4),
                           Text(
                             'Total: ${(_spendingPlanPct + _savingPlanPct + _protectionPlanPct).round()}%',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: LayerPalette.income),
                           ),
                         ],
                       ),
@@ -1991,7 +1992,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 // Spending slider
                 _PlanSlider(
                   label: 'Spending',
-                  color: const Color(0xFFEF4444),
+                  color: LayerPalette.spending,
                   value: _spendingPlanPct,
                   isLocked: _spendingLocked,
                   onLockToggle: () {
@@ -2007,7 +2008,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 // Saving slider
                 _PlanSlider(
                   label: 'Saving',
-                  color: const Color(0xFF10B981),
+                  color: LayerPalette.saving,
                   value: _savingPlanPct,
                   isLocked: _savingLocked,
                   onLockToggle: () {
@@ -2023,7 +2024,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 // Protection slider
                 _PlanSlider(
                   label: 'Protection',
-                  color: const Color(0xFFF59E0B),
+                  color: LayerPalette.protection,
                   value: _protectionPlanPct,
                   isLocked: _protectionLocked,
                   onLockToggle: () {
@@ -2075,7 +2076,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 actualPct: _spendingActualPct,
                 diffPct: _spendingActualPct - _spendingPlanPct,
                 isOverspent: _spendingActualPct > _spendingPlanPct,
-                color: const Color(0xFFEF4444),
+                color: LayerPalette.spending,
               ),
               Divider(height: 24, thickness: 0.6, color: cs.outlineVariant.withValues(alpha: 0.2)),
               _ComparisonRow(
@@ -2084,7 +2085,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 actualPct: _savingActualPct,
                 diffPct: _savingActualPct - _savingPlanPct,
                 isOverspent: _savingActualPct < _savingPlanPct,
-                color: const Color(0xFF10B981),
+                color: LayerPalette.saving,
               ),
               Divider(height: 24, thickness: 0.6, color: cs.outlineVariant.withValues(alpha: 0.2)),
               _ComparisonRow(
@@ -2093,7 +2094,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 actualPct: _protectionActualPct,
                 diffPct: _protectionActualPct - _protectionPlanPct,
                 isOverspent: _protectionActualPct < _protectionPlanPct,
-                color: const Color(0xFFF59E0B),
+                color: LayerPalette.protection,
               ),
             ],
           ),
@@ -2152,13 +2153,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   barRods: [
                     BarChartRodData(
                       toY: _cashFlowIn[index],
-                      color: const Color(0xFF10B981), // Emerald Inflow
+                      color: LayerPalette.income, // Emerald Inflow
                       width: 8,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     BarChartRodData(
                       toY: _cashFlowOut[index],
-                      color: const Color(0xFFEF4444), // Red Outflow
+                      color: LayerPalette.spending, // Red Outflow
                       width: 8,
                       borderRadius: BorderRadius.circular(4),
                     ),
@@ -2172,9 +2173,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
         const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _DotLegendItem(color: Color(0xFF10B981), label: 'Total Inflow'),
+            _DotLegendItem(color: LayerPalette.income, label: 'Total Inflow'),
             SizedBox(width: 24),
-            _DotLegendItem(color: Color(0xFFEF4444), label: 'Total Outflow'),
+            _DotLegendItem(color: LayerPalette.spending, label: 'Total Outflow'),
           ],
         ),
         const SizedBox(height: 24),
@@ -2192,19 +2193,19 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               _SummaryItemRow(
                 label: 'Cumulative Cash Inflow',
                 valueStr: '₹${_totalInflow.toStringAsFixed(0)}',
-                valueColor: const Color(0xFF10B981),
+                valueColor: LayerPalette.income,
               ),
               Divider(height: 20, thickness: 0.6, color: cs.outlineVariant.withValues(alpha: 0.2)),
               _SummaryItemRow(
                 label: 'Cumulative Cash Outflow',
                 valueStr: '₹${_totalOutflow.toStringAsFixed(0)}',
-                valueColor: const Color(0xFFEF4444),
+                valueColor: LayerPalette.spending,
               ),
               Divider(height: 20, thickness: 0.6, color: cs.outlineVariant.withValues(alpha: 0.2)),
               _SummaryItemRow(
                 label: 'Net Balance Flow',
                 valueStr: '₹${(_totalInflow - _totalOutflow).toStringAsFixed(0)}',
-                valueColor: const Color(0xFF00A887),
+                valueColor: LayerPalette.income,
                 isBold: true,
               ),
             ],
@@ -2267,12 +2268,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         spots: List.generate(_savingsTrajectory.length, (i) => FlSpot(i.toDouble(), _savingsTrajectory[i])),
                         isCurved: true,
                         preventCurveOverShooting: true,
-                        color: const Color(0xFF00A887),
+                        color: LayerPalette.income,
                         barWidth: 3.5,
                         dotData: const FlDotData(show: true),
                         belowBarData: BarAreaData(
                           show: true,
-                          color: const Color(0xFF00A887).withValues(alpha: 0.1),
+                          color: LayerPalette.income.withValues(alpha: 0.1),
                         ),
                       ),
                     ],
@@ -2382,7 +2383,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             final targetAmt = t.targetPaise / 100.0;
             final actualAmt = isIncome ? totalIncome : totalSpending;
             final pct = targetAmt > 0 ? (actualAmt / targetAmt).clamp(0.0, 1.0) : 0.0;
-            final targetColor = isIncome ? const Color(0xFF00A887) : const Color(0xFFEF4444);
+            final targetColor = isIncome ? LayerPalette.income : LayerPalette.spending;
             final isOnTrack = isIncome
                 ? actualAmt >= targetAmt * 0.8
                 : actualAmt <= targetAmt;
@@ -2422,13 +2423,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (isOnTrack ? const Color(0xFF00A887) : cs.error).withValues(alpha: 0.12),
+                            color: (isOnTrack ? LayerPalette.income : cs.error).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             isOnTrack ? 'On Track' : 'Under Target',
                             style: TextStyle(
-                              color: isOnTrack ? const Color(0xFF00A887) : cs.error,
+                              color: isOnTrack ? LayerPalette.income : cs.error,
                               fontWeight: FontWeight.w700,
                               fontSize: 10,
                             ),
@@ -2470,12 +2471,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _YearlyMetricChip(label: 'Income', value: totalIncome, color: const Color(0xFF00A887)),
-            _YearlyMetricChip(label: 'Spending', value: totalSpending, color: const Color(0xFFEF4444)),
-            _YearlyMetricChip(label: 'Saving', value: _yearlyTotalSavings, color: const Color(0xFF8B5CF6)),
-            _YearlyMetricChip(label: 'Protection', value: _yearlyTotalProtection, color: const Color(0xFF3B82F6)),
-            _YearlyMetricChip(label: 'Adjustments', value: _yearlyTotalAdjustments, color: const Color(0xFFF59E0B), signed: true),
-            _YearlyMetricChip(label: 'Reserves', value: _yearlyTotalReserves, color: const Color(0xFF78909C)),
+            _YearlyMetricChip(label: 'Income', value: totalIncome, color: LayerPalette.income),
+            _YearlyMetricChip(label: 'Spending', value: totalSpending, color: LayerPalette.spending),
+            _YearlyMetricChip(label: 'Saving', value: _yearlyTotalSavings, color: LayerPalette.saving),
+            _YearlyMetricChip(label: 'Protection', value: _yearlyTotalProtection, color: LayerPalette.protection),
+            _YearlyMetricChip(label: 'Adjustments', value: _yearlyTotalAdjustments, color: LayerPalette.adjustments, signed: true),
+            _YearlyMetricChip(label: 'Reserves', value: _yearlyTotalReserves, color: LayerPalette.reserves),
           ],
         ),
         const SizedBox(height: 24),
@@ -2539,30 +2540,30 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                           isHeader: true, cs: cs, fontSize: 11),
                       _buildTableCell(
                           '₹${_compactK(m['income'] as double)}',
-                          textColor: const Color(0xFF00A887), cs: cs),
+                          textColor: LayerPalette.income, cs: cs),
                       _buildTableCell(
                           '₹${_compactK(m['spending'] as double)}',
-                          textColor: const Color(0xFFEF4444), cs: cs),
+                          textColor: LayerPalette.spending, cs: cs),
                       _buildTableCell(
                           '₹${_compactK(m['saving'] as double)}',
-                          textColor: const Color(0xFF8B5CF6), cs: cs),
+                          textColor: LayerPalette.saving, cs: cs),
                       _buildTableCell(
                           '₹${_compactK(m['protection'] as double)}',
-                          textColor: const Color(0xFF3B82F6), cs: cs),
+                          textColor: LayerPalette.protection, cs: cs),
                       _buildTableCell(
                           '${adj >= 0 ? '+' : ''}₹${_compactK(adj.abs())}',
                           textColor: adj >= 0
-                              ? const Color(0xFF00A887)
-                              : const Color(0xFFEF4444),
+                              ? LayerPalette.income
+                              : LayerPalette.spending,
                           cs: cs),
                       _buildTableCell(
                           '₹${_compactK(m['reserves'] as double)}',
-                          textColor: const Color(0xFF78909C), cs: cs),
+                          textColor: LayerPalette.reserves, cs: cs),
                       _buildTableCell(
                           '${net >= 0 ? '+' : ''}₹${_compactK(net.abs())}',
                           textColor: net >= 0
-                              ? const Color(0xFF00A887)
-                              : const Color(0xFFEF4444),
+                              ? LayerPalette.income
+                              : LayerPalette.spending,
                           isBold: true,
                           cs: cs),
                     ],
@@ -2575,37 +2576,37 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   children: [
                     _buildTableCell('YR', isHeader: true, cs: cs, fontSize: 11),
                     _buildTableCell('₹${_compactK(totalIncome)}',
-                        textColor: const Color(0xFF00A887),
+                        textColor: LayerPalette.income,
                         isBold: true,
                         cs: cs),
                     _buildTableCell('₹${_compactK(totalSpending)}',
-                        textColor: const Color(0xFFEF4444),
+                        textColor: LayerPalette.spending,
                         isBold: true,
                         cs: cs),
                     _buildTableCell('₹${_compactK(_yearlyTotalSavings)}',
-                        textColor: const Color(0xFF8B5CF6),
+                        textColor: LayerPalette.saving,
                         isBold: true,
                         cs: cs),
                     _buildTableCell('₹${_compactK(_yearlyTotalProtection)}',
-                        textColor: const Color(0xFF3B82F6),
+                        textColor: LayerPalette.protection,
                         isBold: true,
                         cs: cs),
                     _buildTableCell(
                         '${_yearlyTotalAdjustments >= 0 ? '+' : ''}₹${_compactK(_yearlyTotalAdjustments.abs())}',
                         textColor: _yearlyTotalAdjustments >= 0
-                            ? const Color(0xFF00A887)
-                            : const Color(0xFFEF4444),
+                            ? LayerPalette.income
+                            : LayerPalette.spending,
                         isBold: true,
                         cs: cs),
                     _buildTableCell('₹${_compactK(_yearlyTotalReserves)}',
-                        textColor: const Color(0xFF78909C),
+                        textColor: LayerPalette.reserves,
                         isBold: true,
                         cs: cs),
                     _buildTableCell(
                         '${(totalIncome - totalSpending) >= 0 ? '+' : ''}₹${_compactK((totalIncome - totalSpending).abs())}',
                         textColor: (totalIncome - totalSpending) >= 0
-                            ? const Color(0xFF00A887)
-                            : const Color(0xFFEF4444),
+                            ? LayerPalette.income
+                            : LayerPalette.spending,
                         isBold: true,
                         cs: cs),
                   ],
@@ -2801,7 +2802,7 @@ class _StatMetricCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
-                color: isPositive ? const Color(0xFF00A887) : const Color(0xFFFF6B6B),
+                color: isPositive ? LayerPalette.income : LayerPalette.spending,
               ),
             ),
           ),
@@ -2933,8 +2934,8 @@ class _ComparisonRow extends StatelessWidget {
     final diffColor = diffPct == 0 
         ? cs.onSurfaceVariant 
         : (title == 'Spending Layer' 
-            ? (diffPct > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981))
-            : (diffPct < 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981)));
+            ? (diffPct > 0 ? LayerPalette.spending : LayerPalette.income)
+            : (diffPct < 0 ? LayerPalette.spending : LayerPalette.income));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

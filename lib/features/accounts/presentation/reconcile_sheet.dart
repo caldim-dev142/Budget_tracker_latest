@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/utils/money.dart';
 import 'reconcile.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Opens the "Check against bank" sheet for one account. It only compares two
 /// numbers on screen. It never saves anything; if the balances differ, the
@@ -145,7 +146,7 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final ok = result.matches;
-    final color = ok ? Colors.green : cs.error;
+    final color = ok ? LayerPalette.income : cs.error;
     final String title;
     final String hint;
     switch (result.status) {

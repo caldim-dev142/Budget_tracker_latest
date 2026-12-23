@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../sms_capture/sms_classifier.dart';
 import '../sms_capture/sms_parser.dart';
 import 'pending_alerts.dart';
+import '../../core/theme/app_theme.dart';
 
 const _channel = MethodChannel('com.caldim.budgettracker/bank_alerts');
 
@@ -204,7 +205,7 @@ class _BankAlertsScreenState extends State<BankAlertsScreen> with WidgetsBinding
                     color: _enabled == true ? null : cs.errorContainer,
                     child: ListTile(
                       leading: Icon(_enabled == true ? Icons.check_circle_rounded : Icons.notifications_off_outlined,
-                          color: _enabled == true ? Colors.green : cs.onSurfaceVariant),
+                          color: _enabled == true ? LayerPalette.income : cs.onSurfaceVariant),
                       title: Text(_enabled == true ? 'On' : 'Off'),
                       subtitle: Text(_enabled == true
                           ? 'New bank and UPI alerts appear here for you to review.'

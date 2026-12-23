@@ -11,6 +11,7 @@ import '../../recurring/providers/recurring_providers.dart' show recurringCatego
 import '../providers/transactions_providers.dart';
 import 'split_service.dart';
 import '../../household/household_role.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Opens the split editor for the transaction [entryId] (anchor or any part).
 /// Returns true when the split was saved or removed.
@@ -275,7 +276,7 @@ class _SplitEditorScreenState extends ConsumerState<SplitEditorScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: balanced ? Colors.green.shade700 : cs.error,
+                        color: balanced ? LayerPalette.income : cs.error,
                       ),
                     ),
                   ],

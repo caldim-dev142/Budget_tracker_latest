@@ -8,6 +8,7 @@ import '../../../shared/widgets/pressable_scale.dart';
 import '../../../core/constants/legal_constants.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// S2 — Login / Register Screen (doc 09 S2).
 class LoginScreen extends ConsumerStatefulWidget {
@@ -178,17 +179,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: (isSuccess == true ? Colors.green : cs.error).withValues(alpha: 0.12),
+                        color: (isSuccess == true ? LayerPalette.income : cs.error).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: (isSuccess == true ? Colors.green : cs.error).withValues(alpha: 0.3),
+                          color: (isSuccess == true ? LayerPalette.income : cs.error).withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             isSuccess == true ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                            color: isSuccess == true ? Colors.green.shade800 : cs.error,
+                            color: isSuccess == true ? LayerPalette.income : cs.error,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
@@ -196,7 +197,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: Text(
                               testResult!,
                               style: TextStyle(
-                                color: isSuccess == true ? Colors.green.shade800 : cs.error,
+                                color: isSuccess == true ? LayerPalette.income : cs.error,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),

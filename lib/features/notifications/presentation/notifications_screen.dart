@@ -11,6 +11,7 @@ import '../../dashboard/providers/dashboard_providers.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../../shared/widgets/app_states.dart';
+import '../../../core/theme/app_theme.dart';
 
 class NotificationAlert {
   final String id;
@@ -207,7 +208,7 @@ final dynamicNotificationsProvider = StreamProvider<List<NotificationAlert>>((re
           title: 'Month Period Closed',
           message: 'Period $ymStr is closed — balance of ₹${((snap.closingBalancePaise) / 100).toStringAsFixed(0)} was carried forward.',
           icon: Icons.check_circle_outline_rounded,
-          color: Colors.green,
+          color: LayerPalette.income,
           time: 'Closed',
           path: '/more',
         ));

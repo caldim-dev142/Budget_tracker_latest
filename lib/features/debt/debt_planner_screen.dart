@@ -104,8 +104,8 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
                       title: Text(c.card.name),
                       subtitle: Text(
                         c.hasPlannerFields
-                            ? '${formatBps(c.card.annualRateBps!)}% a year · minimum ${_rs(c.card.minPaymentPaise!)}/month'
-                            : 'Add interest rate and minimum payment to include this card',
+                            ? '${formatBps(c.card.annualRateBps!)}% a year · minimum due ${_rs(c.card.minPaymentPaise!)}/month'
+                            : 'Add interest rate and minimum due to include this card',
                         style: c.hasPlannerFields ? null : TextStyle(color: Colors.orange.shade800),
                       ),
                       trailing: Text(_rs(c.outstandingPaise), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -134,7 +134,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
                   ),
               const SizedBox(height: 16),
               if (debts.isEmpty)
-                const _Hint('Add a loan, or the interest rate and minimum payment of a card, to see a payoff plan.')
+                const _Hint('Add a loan, or the interest rate and minimum due of a card, to see a payoff plan.')
               else
                 _planCard(context, debts, minimums),
             ]),
@@ -166,7 +166,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
 
       if (plan.problem == PlanProblem.budgetBelowMinimums) {
         body = Text(
-          'Your minimum payments add up to ${_rs(plan.minimumsPaise)} a month. Enter at least that amount.',
+          'Your minimum dues add up to ${_rs(plan.minimumsPaise)} a month. Enter at least that amount.',
           style: TextStyle(color: cs.error),
         );
       } else if (plan.problem == PlanProblem.neverPaysOff) {
@@ -178,7 +178,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
       } else if (!plan.ok) {
         body = const SizedBox.shrink();
       } else {
-        final otherName = _strategy == PayoffStrategy.avalanche ? 'Snowball' : 'Avalanche';
+        final otherName = _strategy == PayoffStrategy.avalanche ? 'Smallest balance first' : 'Highest interest first';
         String? comparison;
         if (other.ok) {
           final diff = other.totalInterestPaise - plan.totalInterestPaise;
@@ -196,9 +196,9 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
         if (budget > minimums && minOnly.ok) {
           final m = minOnly.months - plan.months;
           final i = minOnly.totalInterestPaise - plan.totalInterestPaise;
-          vsMinimums = 'Compared with paying only minimums: $m month${m == 1 ? '' : 's'} sooner and ${_rs(i)} less interest.';
+          vsMinimums = 'Compared with paying only the minimum due: $m month${m == 1 ? '' : 's'} sooner and ${_rs(i)} less interest.';
         } else if (budget > minimums && minOnly.problem == PlanProblem.neverPaysOff) {
-          vsMinimums = 'Paying only the minimums would never clear these debts.';
+          vsMinimums = 'Paying only the minimum due would never clear these debts.';
         }
 
         body = Column(
@@ -206,7 +206,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
           children: [
             Text('Debt-free by ${_monthYear.format(finish(plan.months))}',
                 style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
-            Text('${plan.months} month${plan.months == 1 ? '' : 's'} · total interest ${_rs(plan.totalInterestPaise)}',
+            Text('${plan.months} month${plan.months == 1 ? '' : 's'} · total interest payable ${_rs(plan.totalInterestPaise)}',
                 style: text.bodyMedium),
             if (comparison != null) ...[const SizedBox(height: 6), Text(comparison, style: text.bodySmall)],
             if (vsMinimums != null) ...[const SizedBox(height: 4), Text(vsMinimums, style: text.bodySmall)],
@@ -225,7 +225,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
               const SizedBox(height: 8),
               Text(
                 'On its minimum alone, ${stuck.map((d) => d.name).join(', ')} '
-                '${stuck.length == 1 ? 'does' : 'do'} not shrink: the minimum is not more than one month\'s interest.',
+                '${stuck.length == 1 ? 'does' : 'do'} not shrink: the minimum due is not more than one month\'s interest.',
                 style: text.bodySmall?.copyWith(color: Colors.orange.shade800),
               ),
             ],
@@ -250,7 +250,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
                 labelText: 'I can pay each month',
                 prefixText: '₹ ',
                 hintText: _rupeesField(minimums),
-                helperText: 'Minimum payments total ${_rs(minimums)}',
+                helperText: 'Minimum dues total ${_rs(minimums)}',
               ),
               onChanged: (_) => setState(() => _budgetTouched = true),
             ),
@@ -258,7 +258,7 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
             Wrap(
               spacing: 8,
               children: [
-                ActionChip(label: const Text('Minimums only'), onPressed: () => setState(_useMinimums)),
+                ActionChip(label: const Text('Minimum due only'), onPressed: () => setState(_useMinimums)),
                 ActionChip(
                   label: const Text('+ ₹1,000'),
                   onPressed: () => setState(() => _setBudget((_budgetFor(minimums) ?? minimums) + 100000)),
@@ -272,8 +272,8 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
             const SizedBox(height: 12),
             SegmentedButton<PayoffStrategy>(
               segments: const [
-                ButtonSegment(value: PayoffStrategy.avalanche, label: Text('Avalanche'), icon: Icon(Icons.percent_rounded)),
-                ButtonSegment(value: PayoffStrategy.snowball, label: Text('Snowball'), icon: Icon(Icons.ac_unit_rounded)),
+                ButtonSegment(value: PayoffStrategy.avalanche, label: Text('Highest interest'), icon: Icon(Icons.percent_rounded)),
+                ButtonSegment(value: PayoffStrategy.snowball, label: Text('Smallest balance'), icon: Icon(Icons.ac_unit_rounded)),
               ],
               selected: {_strategy},
               onSelectionChanged: (s) => setState(() => _strategy = s.first),
@@ -281,8 +281,8 @@ class _DebtPlannerScreenState extends ConsumerState<DebtPlannerScreen> {
             const SizedBox(height: 4),
             Text(
               _strategy == PayoffStrategy.avalanche
-                  ? 'Extra money goes to the highest interest rate first — least interest overall.'
-                  : 'Extra money goes to the smallest balance first — debts disappear sooner, one by one.',
+                  ? 'Highest interest first (Avalanche): extra money goes to the debt with the highest interest rate — least interest overall.'
+                  : 'Smallest balance first (Snowball): extra money goes to the smallest debt — debts are cleared sooner, one by one.',
               style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const Divider(height: 24),
@@ -412,7 +412,7 @@ class _CardPlannerDialogState extends ConsumerState<_CardPlannerDialog> {
       bps = _perMonth ? entered * 12 : entered;
       minPaise = parseAmountPaise(_min.text);
       if (minPaise == null || minPaise <= 0) {
-        setState(() => _error = 'Enter the minimum amount due each month.');
+        setState(() => _error = 'Enter the minimum due each month.');
         return;
       }
     }
@@ -450,7 +450,7 @@ class _CardPlannerDialogState extends ConsumerState<_CardPlannerDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Outstanding ${_rs(widget.input.outstandingPaise)}', style: Theme.of(context).textTheme.bodySmall),
+            Text('Outstanding balance ${_rs(widget.input.outstandingPaise)}', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             TextField(
               controller: _rate,
@@ -471,7 +471,7 @@ class _CardPlannerDialogState extends ConsumerState<_CardPlannerDialog> {
               controller: _min,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                labelText: 'Minimum payment each month',
+                labelText: 'Minimum due each month',
                 prefixText: '₹ ',
                 helperText: 'Shown as "Minimum amount due" on your statement',
               ),
@@ -616,7 +616,7 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
               controller: _outstanding,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                labelText: 'Outstanding principal',
+                labelText: 'Outstanding balance',
                 prefixText: '₹ ',
                 helperText: 'From your latest loan statement',
               ),

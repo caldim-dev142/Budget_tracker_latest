@@ -12,6 +12,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -606,14 +607,14 @@ class _SinkingFundCard extends ConsumerWidget {
                         return ListTile(
                           leading: Icon(
                             isContrib ? Icons.add_circle_outline_rounded : Icons.remove_circle_outline_rounded,
-                            color: isContrib ? Colors.green : Colors.red,
+                            color: isContrib ? LayerPalette.income : Colors.red,
                           ),
                           title: Text(isContrib ? 'Contribution' : 'Withdrawal', style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${m.movementDate.day}/${m.movementDate.month}/${m.movementDate.year}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              MoneyText(Money(m.amountPaise), style: TextStyle(color: isContrib ? Colors.green : Colors.red, fontWeight: FontWeight.w700)),
+                              MoneyText(Money(m.amountPaise), style: TextStyle(color: isContrib ? LayerPalette.income : Colors.red, fontWeight: FontWeight.w700)),
                               IconButton(
                                 tooltip: 'Edit movement',
                                 icon: const Icon(Icons.edit_outlined, size: 18),

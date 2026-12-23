@@ -13,6 +13,7 @@ import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -211,7 +212,7 @@ class _PlannedBillsTab extends ConsumerWidget {
                                   ? Icons.check_circle_rounded
                                   : Icons.pending_rounded,
                               color: bill.isPaid
-                                  ? Colors.green.shade600
+                                  ? LayerPalette.income
                                   : cs.error,
                               size: 24,
                             ),
@@ -1320,7 +1321,7 @@ class _AnnualPlanTab extends ConsumerWidget {
                               child: _AnnualSummaryTile(
                                 label: 'Income Target',
                                 amount: Money(incomeTargetPaise),
-                                color: const Color(0xFF00A887),
+                                color: LayerPalette.income,
                                 icon: Icons.trending_up_rounded,
                               ),
                             ),
@@ -1337,7 +1338,7 @@ class _AnnualPlanTab extends ConsumerWidget {
                                 label: 'Net Savings',
                                 amount: Money(netSavingsPaise),
                                 color: netSavingsPaise >= 0
-                                    ? const Color(0xFF8B5CF6)
+                                    ? LayerPalette.saving
                                     : cs.error,
                                 icon: Icons.savings_outlined,
                               ),
@@ -1367,12 +1368,12 @@ class _AnnualPlanTab extends ConsumerWidget {
                             leading: Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: (isIncome ? const Color(0xFF00A887) : cs.primary).withValues(alpha: 0.12),
+                                color: (isIncome ? LayerPalette.income : cs.primary).withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 isIncome ? Icons.trending_up_rounded : Icons.account_balance_wallet_outlined,
-                                color: isIncome ? const Color(0xFF00A887) : cs.primary,
+                                color: isIncome ? LayerPalette.income : cs.primary,
                                 size: 20,
                               ),
                             ),
@@ -1384,7 +1385,7 @@ class _AnnualPlanTab extends ConsumerWidget {
                                 MoneyText(
                                   Money(item.targetPaise),
                                   style: TextStyle(
-                                    color: isIncome ? const Color(0xFF00A887) : cs.primary,
+                                    color: isIncome ? LayerPalette.income : cs.primary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
