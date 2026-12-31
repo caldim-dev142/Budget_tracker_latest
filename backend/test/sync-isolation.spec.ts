@@ -160,6 +160,77 @@ describe('Phase 2 — Sync Service Multi-Tenant Isolation & Completeness', () =>
       ).rejects.toThrow(ForbiddenException);
     });
 
+    it('4a. Rejects a goal contribution id that already belongs to another household, even when paired with our own goal', async () => {
+      mockPrisma.savingGoal.findUnique.mockImplementation(async ({ where }: any) => {
+        if (where.id === 'goal-mine') return { id: 'goal-mine', householdId: 'household-ME' };
+        if (where.id === 'goal-victim') return { id: 'goal-victim', householdId: 'household-OTHER' };
+        return null;
+      });
+      // Contribution 111 already exists and sits under the victim's goal.
+      mockPrisma.goalContribution.findUnique.mockResolvedValue({
+        id: '111',
+        goalId: 'goal-victim',
+        amountPaise: 10000,
+        contributionDate: new Date('2026-09-01T00:00:00.000Z'),
+        note: null,
+      });
+
+      await expect(
+        syncService.syncBatch(
+          'household-ME',
+          {
+            goalContributions: [
+              {
+                id: '111',
+                goalId: 'goal-mine',
+                amountPaise: 1,
+                contributionDate: '2026-09-15T10:00:00.000Z',
+                note: 'overwritten',
+              },
+            ],
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.goalContribution.upsert).not.toHaveBeenCalled();
+    });
+
+    it('4b. Rejects a fund movement id that already belongs to another household, even when paired with our own fund', async () => {
+      mockPrisma.sinkingFund.findUnique.mockImplementation(async ({ where }: any) => {
+        if (where.id === 'fund-mine') return { id: 'fund-mine', householdId: 'household-ME' };
+        if (where.id === 'fund-victim') return { id: 'fund-victim', householdId: 'household-OTHER' };
+        return null;
+      });
+      mockPrisma.fundMovement.findUnique.mockResolvedValue({
+        id: '222',
+        fundId: 'fund-victim',
+        type: 'contribution',
+        amountPaise: 15000,
+        movementDate: new Date('2026-09-01T00:00:00.000Z'),
+        note: null,
+      });
+
+      await expect(
+        syncService.syncBatch(
+          'household-ME',
+          {
+            fundMovements: [
+              {
+                id: '222',
+                fundId: 'fund-mine',
+                type: 'contribution',
+                amountPaise: 1,
+                movementDate: '2026-09-15T10:00:00.000Z',
+                note: 'overwritten',
+              },
+            ],
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.fundMovement.upsert).not.toHaveBeenCalled();
+    });
+
     it('5. Rejects planned bill when linked entry belongs to another household', async () => {
       mockPrisma.plannedBill.findUnique.mockResolvedValue(null);
       mockPrisma.entry.findUnique.mockResolvedValue({

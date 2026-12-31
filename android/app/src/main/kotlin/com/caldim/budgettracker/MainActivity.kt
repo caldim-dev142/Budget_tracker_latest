@@ -2,7 +2,10 @@ package com.caldim.budgettracker
 
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -52,6 +55,28 @@ class MainActivity : FlutterFragmentActivity() {
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
         val mine = ComponentName(this, BankAlertListener::class.java)
         return flat.split(":").any { ComponentName.unflattenFromString(it) == mine }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Android 13+: keep the app out of the Recent apps preview card.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+    }
+
+    // Balances must not show in the Recent apps card. The system takes that
+    // picture just after onPause, so the window is marked secure only while
+    // the app is out of the foreground. Normal screenshots still work while
+    // the app is open.
+    override fun onPause() {
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onNewIntent(intent: Intent) {

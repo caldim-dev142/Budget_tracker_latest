@@ -13,26 +13,32 @@ import {
   Max,
   ArrayMaxSize,
   Length,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateEntryDto } from '../../entries/dto/create-entry.dto';
 
 export class SyncCategoryDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(64)
   kind: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   groupCode?: string | null;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   needOrWant?: string | null;
 
   @IsOptional()
@@ -54,12 +60,15 @@ export class SyncCategoryDto {
 
 export class SyncAccountDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsString()
+  @MaxLength(64)
   type: string;
 
   @IsNumber()
@@ -76,9 +85,11 @@ export class SyncAccountDto {
 
 export class SyncCreditCardDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsOptional()
@@ -111,15 +122,18 @@ export class SyncCreditCardDto {
 
 export class SyncCardTransactionDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(128)
   cardId: string;
 
   @IsDateString()
   txnDate: string;
 
   @IsString()
+  @MaxLength(5000)
   description: string;
 
   @IsNumber()
@@ -132,9 +146,11 @@ export class SyncCardTransactionDto {
 
 export class SyncPlannedBillDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsNumber()
@@ -150,14 +166,17 @@ export class SyncPlannedBillDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(128)
   entryId?: string | null;
 }
 
 export class SyncReceivableDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   personName: string;
 
   @IsNumber()
@@ -165,6 +184,7 @@ export class SyncReceivableDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   status?: string;
 
   @IsOptional()
@@ -173,17 +193,21 @@ export class SyncReceivableDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(128)
   entryId?: string | null;
 }
 
 export class SyncSavingGoalDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(64)
   bucket: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsOptional()
@@ -206,9 +230,11 @@ export class SyncSavingGoalDto {
 
 export class SyncGoalContributionDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(128)
   goalId: string;
 
   @IsNumber()
@@ -219,14 +245,17 @@ export class SyncGoalContributionDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   note?: string | null;
 }
 
 export class SyncSinkingFundDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsOptional()
@@ -240,12 +269,15 @@ export class SyncSinkingFundDto {
 
 export class SyncFundMovementDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(128)
   fundId: string;
 
   @IsString()
+  @MaxLength(64)
   type: string;
 
   @IsNumber()
@@ -256,17 +288,21 @@ export class SyncFundMovementDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   note?: string | null;
 }
 
 export class SyncBudgetDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(128)
   categoryId: string;
 
   @IsString()
+  @MaxLength(64)
   yearMonth: string;
 
   @IsNumber()
@@ -275,12 +311,15 @@ export class SyncBudgetDto {
 
 export class SyncReserveLineDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(64)
   yearMonth: string;
 
   @IsString()
+  @MaxLength(200)
   name: string;
 
   @IsNumber()
@@ -288,6 +327,7 @@ export class SyncReserveLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   source?: string;
 }
 
@@ -307,20 +347,24 @@ export type SyncDeletableEntity = (typeof SYNC_DELETABLE_ENTITIES)[number];
 
 export class SyncRecurringRuleDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsIn(['spending', 'income'])
   kind: string;
 
   @IsString()
+  @MaxLength(128)
   categoryId: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(128)
   accountId?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(128)
   cardId?: string | null;
 
   @IsInt()
@@ -329,6 +373,7 @@ export class SyncRecurringRuleDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   note?: string | null;
 
   @IsInt()
@@ -372,6 +417,7 @@ export class SyncRecurringRuleDto {
 /** Tier 2 #11: auto-categorisation rule. Soft-deleted rows carry deletedAt. */
 export class SyncCategoryRuleDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
@@ -382,6 +428,7 @@ export class SyncCategoryRuleDto {
   kind: string;
 
   @IsString()
+  @MaxLength(128)
   categoryId: string;
 
   @IsDateString()
@@ -395,6 +442,7 @@ export class SyncCategoryRuleDto {
 /** Tier 2 #9: loan for the debt payoff planner. Planner-only data. */
 export class SyncLoanDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
@@ -436,6 +484,7 @@ export class SyncDeletionDto {
   entity: string;
 
   @IsString()
+  @MaxLength(128)
   id: string;
 }
 
@@ -558,9 +607,11 @@ export class SyncBatchDto {
 
 export class SyncAnnualTargetDto {
   @IsString()
+  @MaxLength(128)
   id: string;
 
   @IsString()
+  @MaxLength(200)
   title: string;
 
   @IsNumber()
@@ -568,6 +619,7 @@ export class SyncAnnualTargetDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   type?: string;
 }
 

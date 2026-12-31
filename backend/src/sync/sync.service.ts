@@ -654,6 +654,20 @@ export class SyncService {
           const goalsMap = new Map(parentGoals.map((g: any) => [g.id, g]));
           const contribsMap = new Map(existingContribs.map((c: any) => [c.id, c]));
 
+          // A contribution id that already exists must belong to a goal of THIS household,
+          // otherwise a request could overwrite another household's contribution by
+          // pairing its id with one of our own goals.
+          const ownerGoalIds = [...new Set(existingContribs.map((c: any) => c.goalId as string))].filter(
+            (id) => !goalsMap.has(id),
+          );
+          const ownerGoals = ownerGoalIds.length > 0 ? await findManyBatch(this.prisma.savingGoal, ownerGoalIds) : [];
+          const ownerGoalMap = new Map<string, any>([...parentGoals, ...ownerGoals].map((g: any) => [g.id, g]));
+          for (const c of existingContribs as any[]) {
+            if (ownerGoalMap.get(c.goalId)?.householdId !== householdId) {
+              throw new ForbiddenException(`Contribution ${c.id} belongs to a different household.`);
+            }
+          }
+
           for (const gc of candidates) {
             const parentGoal = goalsMap.get(gc.goalId);
             if (parentGoal ? parentGoal.householdId !== householdId : !batchGoalIds.has(gc.goalId)) {
@@ -692,6 +706,18 @@ export class SyncService {
 
           const fundsMap = new Map(parentFunds.map((f: any) => [f.id, f]));
           const movementsMap = new Map(existingMovements.map((m: any) => [m.id, m]));
+
+          // Same rule as contributions: an existing movement id must belong to one of our funds.
+          const ownerFundIds = [...new Set(existingMovements.map((m: any) => m.fundId as string))].filter(
+            (id) => !fundsMap.has(id),
+          );
+          const ownerFunds = ownerFundIds.length > 0 ? await findManyBatch(this.prisma.sinkingFund, ownerFundIds) : [];
+          const ownerFundMap = new Map<string, any>([...parentFunds, ...ownerFunds].map((f: any) => [f.id, f]));
+          for (const m of existingMovements as any[]) {
+            if (ownerFundMap.get(m.fundId)?.householdId !== householdId) {
+              throw new ForbiddenException(`Fund movement ${m.id} belongs to a different household.`);
+            }
+          }
 
           for (const fm of candidates) {
             const parentFund = fundsMap.get(fm.fundId);
