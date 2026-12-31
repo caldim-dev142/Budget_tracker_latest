@@ -5,15 +5,16 @@ import 'package:intl/intl.dart';
 
 import '../../core/utils/money.dart';
 import 'cash_flow_engine.dart';
+import '../../core/theme/app_theme.dart';
 
 Color eventColor(CashEventKind k) => switch (k) {
-      CashEventKind.income => const Color(0xFF1E8E5A),
-      CashEventKind.receivable => const Color(0xFF1E8E5A),
-      CashEventKind.recurringIn => const Color(0xFF1E8E5A),
+      CashEventKind.income => LayerPalette.income,
+      CashEventKind.receivable => LayerPalette.income,
+      CashEventKind.recurringIn => LayerPalette.income,
       CashEventKind.recurringOut => const Color(0xFFF2994A),
       CashEventKind.bill => const Color(0xFFF2A93B),
       CashEventKind.cardDue => const Color(0xFFB3261E),
-      CashEventKind.emi => const Color(0xFF7C6CF0),
+      CashEventKind.emi => LayerPalette.protection,
     };
 
 IconData eventIcon(CashEventKind k) => switch (k) {
@@ -97,7 +98,7 @@ class EventTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: inflow ? const Color(0xFF1E8E5A) : cs.onSurface,
+                  color: inflow ? LayerPalette.income : cs.onSurface,
                 ),
               ),
               if (trailingNote != null)

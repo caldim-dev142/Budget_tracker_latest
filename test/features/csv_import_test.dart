@@ -184,11 +184,14 @@ void main() {
         householdId: 'hh-1',
       );
       expect(preview[0].duplicate, DuplicateLevel.exact);
-      expect(preview[1].duplicate, DuplicateLevel.possible);
+      // One existing entry explains only one statement row: the Swiggy entry is
+      // used by row 0, so a different ₹450 payment the same day is new.
+      expect(preview[1].duplicate, DuplicateLevel.none);
       expect(preview[2].duplicate, DuplicateLevel.none);
       expect(preview[3].duplicate, DuplicateLevel.inFile);
       expect(preview[4].duplicate, DuplicateLevel.none);
-      expect(preview.where((p) => p.include).length, 2, reason: 'duplicates start unticked');
+      // Ticked: Zomato (new), the first Cab, and Salary. Swiggy and the repeated Cab start unticked.
+      expect(preview.where((p) => p.include).length, 3, reason: 'duplicates start unticked');
     });
 
     test('imports only included valid rows with exact amounts; closed months refused', () async {

@@ -161,6 +161,9 @@ class CreditCardsTable extends Table {
   IntColumn get annualRateBps => integer().nullable()();
   /// Tier 2 (#9): minimum payment per month in paise. Planner only.
   IntColumn get minPaymentPaise => integer().nullable()();
+  /// Payment due day of month (1-31). Null = never set; 0 = reminder turned off.
+  /// Synced, so it follows the user to a new phone.
+  IntColumn get dueDay => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

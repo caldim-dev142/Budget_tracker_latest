@@ -143,9 +143,12 @@ class EntryRepositoryImpl implements EntryRepository {
       final category = await (_db.select(_db.categoriesTable)
             ..where((c) => c.id.equals(entry.categoryId)))
           .getSingleOrNull();
-      // 'Lending/Return(-)' is the older, pre-system-category lending category.
+      // 'adj-05' ('Lent Out / Repaid (-)', formerly 'Lending/Return(-)') is the older lending category.
       final isLend = entry.categoryId.contains('lend-system-cat') ||
-          category?.name == 'Lending/Return(-)';
+          entry.categoryId == 'adj-05' ||
+          entry.categoryId.endsWith('-adj-05') ||
+          category?.name == 'Lending/Return(-)' ||
+          category?.name == 'Lent Out / Repaid (-)';
       final isBorrow = entry.categoryId.contains('borrow-system-cat');
       final catName = category?.name ?? 'Adjustment';
       final personOrName = entry.note?.isNotEmpty == true ? entry.note! : catName;

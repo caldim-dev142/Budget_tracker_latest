@@ -14,6 +14,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../core/services/recurring_service.dart';
 import '../../data/local/database.dart';
 import '../auth/providers/auth_providers.dart';
+import 'budget_alerts.dart';
 import 'reminder_planner.dart';
 
 /// Routes from tapped notifications, consumed by the app shell.
@@ -94,7 +95,7 @@ class ReminderScheduler {
     android: AndroidNotificationDetails(
       'calbudget_reminders',
       'Reminders',
-      channelDescription: 'Bills, recurring payments, card dues, money to receive and month close',
+      channelDescription: 'Bills, recurring payments, card dues, money to receive, month close, budget alerts and the weekly reminder',
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
       // Privacy (audit 2026-12-07): reminders contain amounts and names.
@@ -141,6 +142,8 @@ class ReminderScheduler {
             db.receivablesTable,
             db.creditCardsTable,
             db.monthSnapshotsTable,
+            db.entriesTable,
+            db.budgetsTable,
           ]))
           .listen((_) => scheduleSoon());
     } catch (e, st) {
@@ -210,7 +213,7 @@ class ReminderScheduler {
       if (!settings.enabled) return;
       if (!await notificationsAllowed()) return;
 
-      final plan = await _buildPlan(settings);
+      final plan = await _buildPlan(settings, commit: true);
       for (final p in plan) {
         await _plugin.zonedSchedule(
           p.id,
@@ -228,7 +231,62 @@ class ReminderScheduler {
     }
   }
 
-  Future<List<PlannedReminder>> _buildPlan(ReminderSettings settings) async {
+  static Future<File> _alertStateFile() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/budget_alert_state.json');
+  }
+
+  Future<Map<String, String>> _loadAlertState() async {
+    try {
+      final f = await _alertStateFile();
+      if (await f.exists()) {
+        final raw = jsonDecode(await f.readAsString());
+        if (raw is Map) return {for (final e in raw.entries) e.key.toString(): e.value.toString()};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> _saveAlertState(Map<String, String> state) async {
+    try {
+      final f = await _alertStateFile();
+      await f.writeAsString(jsonEncode(state), flush: true);
+    } catch (e) {
+      debugPrint('[Reminders] could not save budget alert state: $e');
+    }
+  }
+
+  /// Budget alerts due now (80 and 100 percent of a category budget this month).
+  /// When [commit] is true the "already alerted" memory is saved; the debug
+  /// helper passes false so it never swallows an alert.
+  Future<List<BudgetAlertDue>> _budgetAlerts(AppDatabase db, String hh, DateTime now, {required bool commit}) async {
+    final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final cats = await (db.select(db.categoriesTable)..where((c) => c.householdId.equals(hh))).get();
+    final budgets = await (db.select(db.budgetsTable)
+          ..where((b) => b.yearMonth.equals(ym) & b.householdId.equals(hh)))
+        .get();
+    if (budgets.isEmpty) return const [];
+    final entries = await db.entryDao.getMonth(ym, householdId: hh);
+    final usage = <BudgetUsage>[];
+    for (final cat in cats) {
+      final b = budgets.where((x) => x.categoryId == cat.id);
+      if (b.isEmpty) continue;
+      final spent = entries
+          .where((e) => e.categoryId == cat.id && e.kind == 'spending')
+          .fold<int>(0, (sum, e) => sum + e.amountPaise);
+      usage.add(BudgetUsage(categoryId: cat.id, name: cat.name, budgetPaise: b.first.amountPaise, spentPaise: spent));
+    }
+    final result = resolveBudgetAlerts(
+      candidates: budgetAlertCandidates(usage, ym),
+      state: await _loadAlertState(),
+      now: now,
+      yearMonth: ym,
+    );
+    if (commit) await _saveAlertState(result.state);
+    return result.due;
+  }
+
+  Future<List<PlannedReminder>> _buildPlan(ReminderSettings settings, {bool commit = false}) async {
     final auth = _ref.read(authStateProvider).valueOrNull;
     if (auth == null || !auth.isAuthenticated) return const [];
     final hh = auth.householdId ?? 'local';
@@ -267,6 +325,7 @@ class ReminderScheduler {
     final cards = await db.cardDao.watchActiveCards(householdId: hh).first;
     final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final monthOpen = await db.snapshotDao.isMonthOpen(ym, householdId: hh);
+    final budgetDue = settings.isOn(ReminderType.budget) ? await _budgetAlerts(db, hh, now, commit: commit) : const <BudgetAlertDue>[];
 
     return buildReminderPlan(
       settings: settings,
@@ -280,8 +339,9 @@ class ReminderScheduler {
         for (final r in receivables)
           DatedReminderInput(id: r.id, title: r.personName, amountPaise: r.amountPaise, dueDate: r.dueDate!.toLocal()),
       ],
-      cards: [for (final c in cards) CardReminderInput(id: c.id, name: c.name)],
+      cards: [for (final c in cards) CardReminderInput(id: c.id, name: c.name, dueDay: c.dueDay)],
       currentMonthClosed: !monthOpen,
+      budgetAlertsDue: budgetDue,
     );
   }
 

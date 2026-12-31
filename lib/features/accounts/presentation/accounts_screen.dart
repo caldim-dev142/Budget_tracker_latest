@@ -17,6 +17,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../household/household_role.dart';
 import '../../transactions/providers/transactions_providers.dart';
 import 'reconcile_sheet.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -281,7 +282,7 @@ class AccountsScreen extends ConsumerWidget {
                                           width: 6,
                                           height: 6,
                                           decoration: const BoxDecoration(
-                                            color: Colors.green,
+                                            color: LayerPalette.income,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -738,7 +739,7 @@ class AccountsScreen extends ConsumerWidget {
                               return ListTile(
                                 leading: Icon(
                                   isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                                  color: isIncome ? Colors.green : Colors.red,
+                                  color: isIncome ? LayerPalette.income : Colors.red,
                                 ),
                                 title: Text(t.note?.isNotEmpty == true ? t.note! : account.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text('${t.entryDate.day}/${t.entryDate.month}/${t.entryDate.year}'),
@@ -747,7 +748,7 @@ class AccountsScreen extends ConsumerWidget {
                                   children: [
                                     Text(
                                       MoneyFormatter.formatCompact(Money(t.amountPaise)),
-                                      style: TextStyle(color: isIncome ? Colors.green : Colors.red, fontWeight: FontWeight.w700),
+                                      style: TextStyle(color: isIncome ? LayerPalette.income : Colors.red, fontWeight: FontWeight.w700),
                                     ),
                                     IconButton(
                                       tooltip: 'Edit transaction',
@@ -920,7 +921,7 @@ extension on AccountsScreen {
                             MoneyText(Money(item.amountPaise), style: const TextStyle(fontWeight: FontWeight.w700)),
                             const SizedBox(width: 6),
                             IconButton(
-                              icon: const Icon(Icons.check_circle_outline_rounded, color: Colors.green, size: 22),
+                              icon: const Icon(Icons.check_circle_outline_rounded, color: LayerPalette.income, size: 22),
                               tooltip: 'Mark as Returned',
                               onPressed: () async {
                                 final db = ref.read(appDatabaseProvider);
@@ -1023,7 +1024,7 @@ extension on AccountsScreen {
                             MoneyText(Money(item.amountPaise), style: const TextStyle(fontWeight: FontWeight.w700)),
                             const SizedBox(width: 6),
                             IconButton(
-                              icon: const Icon(Icons.check_circle_outline_rounded, color: Colors.green, size: 22),
+                              icon: const Icon(Icons.check_circle_outline_rounded, color: LayerPalette.income, size: 22),
                               tooltip: 'Mark as Paid',
                               onPressed: () async {
                                 final db = ref.read(appDatabaseProvider);

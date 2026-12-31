@@ -12,6 +12,7 @@ import '../../../shared/widgets/skeleton_loader.dart';
 import '../../../data/local/database.dart';
 import '../../../core/services/sync_service.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../reminders/reminder_scheduler.dart' show reminderSettingsProvider;
 
 const _uuid = Uuid();
 
@@ -429,6 +430,8 @@ class _CreditCardWidget extends ConsumerWidget {
     final txnsAsync = ref.watch(_cardTransactionsProvider(card.id));
     final delta = txnsAsync.valueOrNull?.fold<int>(0, (s, t) => s + t.amountPaise) ?? 0;
     final liveOutstanding = (card.previousOutstandingPaise + delta).clamp(0, 999999999);
+    final ownDay = card.dueDay ?? 0;
+    final dueDay = ownDay > 0 ? ownDay : (ref.watch(reminderSettingsProvider).cardDueDays[card.id] ?? 0);
     return PressableScale(
       borderRadius: BorderRadius.circular(18),
       child: Card(
@@ -519,6 +522,19 @@ class _CreditCardWidget extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        if (dueDay > 0) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.event_rounded, size: 14, color: cs.onSurfaceVariant),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Payment due on day $dueDay of every month',
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

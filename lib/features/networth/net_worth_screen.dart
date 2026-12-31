@@ -7,6 +7,7 @@ import '../../core/utils/money.dart';
 import 'balance_sheet.dart';
 import '../../core/theme/app_reveal.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Read-only Net Worth: Assets (accounts + money to receive) minus
 /// Liabilities (credit-card outstanding + bills to pay).
@@ -64,7 +65,7 @@ class NetWorthScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(child: _Metric('Assets', sheet.assetsPaise, Colors.green.shade700)),
+                        Expanded(child: _Metric('Assets', sheet.assetsPaise, LayerPalette.income)),
                         Expanded(child: _Metric('Liabilities', sheet.liabilitiesPaise, cs.error)),
                       ],
                     ),
@@ -178,7 +179,7 @@ class _Section extends StatelessWidget {
                   child: Text(
                     '${liability ? '−' : ''}${MoneyFormatter.formatCompact(Money(totalPaise))}',
                     maxLines: 1,
-                    style: TextStyle(fontWeight: FontWeight.w800, color: liability ? cs.error : Colors.green.shade700),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: liability ? cs.error : LayerPalette.income),
                   ),
                 ),
               ],

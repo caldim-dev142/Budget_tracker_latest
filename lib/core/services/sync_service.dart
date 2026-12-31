@@ -627,6 +627,7 @@ class SyncService {
           'isActive': c.isActive,
           'annualRateBps': c.annualRateBps,
           'minPaymentPaise': c.minPaymentPaise,
+          if (c.dueDay != null) 'dueDay': c.dueDay,
         }).toList();
 
         // Card Transactions (scoped strictly to active household's cards)
@@ -803,18 +804,37 @@ class SyncService {
           if (deletionsPayload.isNotEmpty) 'deletions': deletionsPayload,
         };
 
-        final res = await _dio.post(
-          '$serverUrl/sync/batch',
-          data: batchPayload,
-          cancelToken: effectiveCancelToken,
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $token',
-            },
-            sendTimeout: const Duration(seconds: 45),
-            receiveTimeout: const Duration(seconds: 45),
-          ),
-        );
+        Future<Response<dynamic>> postBatch(Map<String, dynamic> body) => _dio.post(
+              '$serverUrl/sync/batch',
+              data: body,
+              cancelToken: effectiveCancelToken,
+              options: Options(
+                headers: {
+                  'Authorization': 'Bearer $token',
+                },
+                sendTimeout: const Duration(seconds: 45),
+                receiveTimeout: const Duration(seconds: 45),
+              ),
+            );
+
+        Response<dynamic> res;
+        try {
+          res = await postBatch(batchPayload);
+        } on DioException catch (e) {
+          // A server that has not been updated yet does not know the card due
+          // day and rejects the whole batch (HTTP 400, "dueDay should not
+          // exist"). Send it again without that field so everything else still
+          // syncs. The due day stays on this phone until the server is updated.
+          final rejectedDueDay =
+              e.response?.statusCode == 400 && '${e.response?.data}'.contains('dueDay');
+          if (!rejectedDueDay) rethrow;
+          res = await postBatch({
+            ...batchPayload,
+            'creditCards': [
+              for (final card in cardsPayload) {...card}..remove('dueDay'),
+            ],
+          });
+        }
         debugPrint('Comprehensive Batch Sync to server successful: ${res.data}');
 
         // Reconcile snapshotted entry ops against server response:
@@ -1309,6 +1329,8 @@ class SyncService {
               minPaymentPaise: c.containsKey('minPaymentPaise')
                   ? Value((c['minPaymentPaise'] as num?)?.toInt())
                   : const Value.absent(),
+              // Older server / null from server must not wipe a day set on this phone.
+              dueDay: (c['dueDay'] is num) ? Value((c['dueDay'] as num).toInt()) : const Value.absent(),
             )).toList();
             b.insertAllOnConflictUpdate(db.creditCardsTable, cards);
           }

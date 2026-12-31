@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,13 @@ final isOnlineProvider = StreamProvider<bool>((ref) {
 class OfflineBanner extends ConsumerWidget {
   final Widget child;
 
+  /// Sync/backup status strips ("Backing up…", "Not backed up • …") are hidden
+  /// from end users in production release builds while background sync still
+  /// runs normally.
+  @visibleForTesting
+  static bool showBackupBannersForMode({required bool isReleaseMode}) =>
+      !isReleaseMode;
+
   const OfflineBanner({
     super.key,
     required this.child,
@@ -36,7 +44,9 @@ class OfflineBanner extends ConsumerWidget {
     final stuck = ref.watch(stuckSyncCountProvider).valueOrNull ?? 0;
     final rejections = ref.watch(syncRejectionsProvider);
 
-    final isStale = health == SyncHealth.stale;
+    final showBackupBanners =
+        showBackupBannersForMode(isReleaseMode: kReleaseMode);
+    final isStale = showBackupBanners && health == SyncHealth.stale;
     _BannerSpec? spec;
     if (isStale) {
       // Surface the exact rejection reason or stuck-item prompt so errors are never silent.
@@ -57,7 +67,7 @@ class OfflineBanner extends ConsumerWidget {
         icon: Icons.cloud_off_rounded,
         text: 'Working Offline • Changes will sync when you reconnect',
       );
-    } else if (health == SyncHealth.pending) {
+    } else if (showBackupBanners && health == SyncHealth.pending) {
       spec = _BannerSpec(
         color: Colors.blueGrey.shade600,
         icon: Icons.cloud_upload_outlined,

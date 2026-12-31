@@ -15,6 +15,7 @@ import '../../../data/local/database.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../../core/services/sync_service.dart';
 import '../goal_plan.dart';
+import '../../../core/theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -510,7 +511,7 @@ class _GoalPlanLine extends ConsumerWidget {
         return const SizedBox.shrink();
       case GoalPlanStatus.reached:
         message = 'Goal reached';
-        color = Colors.green.shade700;
+        color = LayerPalette.income;
         icon = Icons.check_circle_rounded;
       case GoalPlanStatus.noDate:
         message = plan.projectedFinish == null
@@ -522,7 +523,7 @@ class _GoalPlanLine extends ConsumerWidget {
         icon = Icons.warning_amber_rounded;
       case GoalPlanStatus.onTrack:
         message = 'On track: needs ${MoneyFormatter.formatCompact(Money(plan.neededPerMonthPaise!))}/month until ${_monthYear.format(goal.targetDate!.toLocal())}.';
-        color = Colors.green.shade700;
+        color = LayerPalette.income;
         icon = Icons.trending_up_rounded;
       case GoalPlanStatus.behind:
         final months = plan.monthsLeft!;
@@ -944,13 +945,13 @@ class _GoalCard extends ConsumerWidget {
                       itemBuilder: (_, i) {
                         final c = contribs[i];
                         return ListTile(
-                          leading: const Icon(Icons.savings_rounded, color: Colors.blue),
+                          leading: const Icon(Icons.savings_rounded, color: Color(0xFF0F766E)),
                           title: const Text('Contribution', style: TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${c.contributionDate.day}/${c.contributionDate.month}/${c.contributionDate.year}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              MoneyText(Money(c.amountPaise), style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.w700)),
+                              MoneyText(Money(c.amountPaise), style: const TextStyle(color: Color(0xFF0F766E), fontWeight: FontWeight.w700)),
                               IconButton(
                                 tooltip: 'Edit contribution',
                                 icon: const Icon(Icons.edit_outlined, size: 18),

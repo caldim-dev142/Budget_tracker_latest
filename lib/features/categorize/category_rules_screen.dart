@@ -8,6 +8,7 @@ import '../transactions/providers/transactions_providers.dart';
 import 'category_rules.dart';
 import '../household/household_role.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../core/theme/app_theme.dart';
 
 /// More → Auto-categorise. Lists the household's rules and lets the user add,
 /// edit and delete them (with Undo).
@@ -59,10 +60,10 @@ class CategoryRulesScreen extends ConsumerWidget {
               final catName = names[r.categoryId];
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: (r.kind == 'income' ? Colors.green : cs.primary).withValues(alpha: 0.12),
+                  backgroundColor: (r.kind == 'income' ? LayerPalette.income : cs.primary).withValues(alpha: 0.12),
                   child: Icon(
                     r.kind == 'income' ? Icons.south_west_rounded : Icons.north_east_rounded,
-                    color: r.kind == 'income' ? Colors.green.shade700 : cs.primary,
+                    color: r.kind == 'income' ? LayerPalette.income : cs.primary,
                     size: 20,
                   ),
                 ),

@@ -28,10 +28,10 @@ describe('HTTP e2e (mocked services)', () => {
   const accountsService = { findAll: ok(), createAccount: ok(), updateBalance: ok() };
   const householdsService = { create: ok(), join: ok(), findMe: ok(), updateName: ok(), removeMember: ok(), deleteHousehold: ok() };
   // Tier 2 #12: HouseholdWriteGuard looks up the caller's role.
-  let currentRole: 'member' | 'viewer' = 'member';
+  let currentRole: 'owner' | 'member' | 'viewer' = 'member';
   const prismaMock = {
     user: {
-      findUnique: jest.fn(async () => ({ id: 'u1', householdRole: currentRole, household: { ownerId: 'owner-1' } })),
+      findUnique: jest.fn(async () => ({ id: 'u1', householdRole: currentRole, household: { ownerId: currentRole === 'owner' ? 'u1' : 'owner-1' } })),
     },
   };
 
@@ -69,8 +69,20 @@ describe('HTTP e2e (mocked services)', () => {
     expect(accountsService.createAccount).not.toHaveBeenCalled();
   });
 
-  it('a member can write', async () => {
+  it('the owner can create an account', async () => {
+    currentRole = 'owner';
     const res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 'Main', type: 'cash', balancePaise: 0 } });
+    expect(res.statusCode).toBe(201);
+  });
+
+  it('a member cannot create or change accounts (403 OWNER_ONLY) but can still write budgets', async () => {
+    let res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 'Main', type: 'cash', balancePaise: 0 } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('OWNER_ONLY');
+    res = await app.inject({ method: 'PATCH', url: '/accounts/a1/balance', payload: { balancePaise: 100 } });
+    expect(res.statusCode).toBe(403);
+    expect(accountsService.createAccount).not.toHaveBeenCalled();
+    res = await app.inject({ method: 'POST', url: '/budgets/bulk?yearMonth=2026-09', payload: [{ categoryId: 'c', amountPaise: 100 }] });
     expect(res.statusCode).toBe(201);
   });
 
@@ -90,6 +102,7 @@ describe('HTTP e2e (mocked services)', () => {
   });
 
   it('account type must be bank or cash; numeric name/type are not coerced to strings (400)', async () => {
+    currentRole = 'owner';
     let res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 'T', type: 'hacker', balancePaise: 0 } });
     expect(res.statusCode).toBe(400);
     res = await app.inject({ method: 'POST', url: '/accounts', payload: { name: 12345, type: 'bank', balancePaise: 0 } });

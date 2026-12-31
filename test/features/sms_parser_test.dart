@@ -8,6 +8,19 @@ import 'package:budget_tracker/features/sms_capture/sms_parser.dart';
 void main() {
   final now = DateTime(2026, 12, 4, 10);
 
+  test('UPI app: "<name> paid you" is income, with the sender as merchant', () {
+    final p = parseSms('Mr VIMAL ARUMUGAM paid you ₹1.00. Tap to view.', now: now);
+    expect(p.usable, isTrue);
+    expect(p.amountPaise, 100);
+    expect(p.kind, 'income');
+    expect(p.merchant, 'VIMAL ARUMUGAM');
+  });
+
+  test('"You paid <name>" is still an expense', () {
+    final p = parseSms('You paid ₹250.00 to Ravi Kumar', now: now);
+    expect(p.kind, 'spending');
+  });
+
   test('UPI debit with VPA', () {
     final p = parseSms(
       'Rs.450.00 debited from A/c XX1234 on 12-10-26 to VPA swiggy@icici (UPI Ref No 123456789012). Not you? Call 1800',

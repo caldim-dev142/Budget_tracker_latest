@@ -5,6 +5,7 @@ import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/money.dart';
 import 'range_report.dart';
 import '../../../core/theme/app_reveal.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Report for a user-chosen period (e.g. 1 Oct – 15 Oct). Monthly and yearly
 /// reports are unchanged.
@@ -158,7 +159,7 @@ class _ReportBody extends StatelessWidget {
           ),
           child: Column(
             children: [
-              row('Income', r.netIncomePaise, color: Colors.green.shade700),
+              row('Income', r.netIncomePaise, color: LayerPalette.income),
               if (r.incomeDeductionPaise != 0)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
@@ -173,7 +174,7 @@ class _ReportBody extends StatelessWidget {
               row('Saving', r.savingPaise, prefix: '−'),
               const Divider(height: 20),
               row('Net flow for this period', r.netFlowPaise,
-                  bold: true, color: r.netFlowPaise < 0 ? cs.error : Colors.green.shade700),
+                  bold: true, color: r.netFlowPaise < 0 ? cs.error : LayerPalette.income),
               const SizedBox(height: 4),
               Text(
                 'Remaining is only shown for whole months, because it depends on the month\'s opening balance '

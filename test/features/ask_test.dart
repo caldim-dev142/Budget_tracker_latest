@@ -164,6 +164,24 @@ void main() {
       expect(topic('how do I set a reminder for bills'), 'reminders');
     });
 
+    test('bank alert questions reach the bank alert topics', () {
+      expect(topic('What is bank alerts'), 'bank_alerts');
+      expect(topic('Why is my bank alert missing'), 'bank_alert_missing');
+      expect(topic('bank alert not showing'), 'bank_alert_missing');
+      expect(topic('How do I add a missed bank alert?'), 'bank_alert_missing');
+      expect(topic('my message was not read'), 'bank_alert_missing');
+      expect(topic('I see two alerts for one payment'), 'bank_alert_duplicate');
+      expect(topic('the bank alert category is wrong category'), 'bank_alert_category');
+      expect(topic('Can I stop CalBudget reading my SMS?'), 'bank_alert_access');
+      expect(topic('Does it read my messages'), 'bank_alert_access');
+    });
+
+    test('older topics are not taken over by the bank alert topics', () {
+      expect(topic('how do I import my bank statement csv'), 'csv');
+      expect(topic('Is my data sent to the AI?'), 'ai_privacy');
+      expect(topic('how do I paste a message'), 'sms');
+    });
+
     test('unrelated text matches nothing', () {
       expect(matchHelp('banana purple monkey'), isNull);
       expect(matchHelp('what is the weather'), isNull);

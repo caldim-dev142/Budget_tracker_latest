@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,9 +79,17 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
     if (t != null) await _save(s.copyWith(hour: t.hour, minute: t.minute));
   }
 
+  /// The card's own saved day when it has one (0 or empty means none), else the
+  /// day stored in reminder settings (this is what a backup restore brings back).
+  int _effectiveDay(CreditCardsTableData card, ReminderSettings s) {
+    final own = card.dueDay ?? 0;
+    return own > 0 ? own : (s.cardDueDays[card.id] ?? 0);
+  }
+
   Future<void> _pickCardDay(CreditCardsTableData card) async {
     final s = ref.read(reminderSettingsProvider);
-    final current = s.cardDueDays[card.id];
+    final rawDay = _effectiveDay(card, s);
+    final current = rawDay > 0 ? rawDay : null;
     final picked = await showDialog<int>(
       context: context,
       builder: (dCtx) => SimpleDialog(
@@ -129,6 +138,10 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
     } else {
       days[card.id] = picked;
     }
+    // The card row is the source of truth (it syncs to the server); 0 = no reminder.
+    final db = ref.read(appDatabaseProvider);
+    await (db.update(db.creditCardsTable)..where((t) => t.id.equals(card.id)))
+        .write(CreditCardsTableCompanion(dueDay: Value(picked)));
     await _save(s.copyWith(cardDueDays: days));
   }
 
@@ -184,6 +197,10 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
               s.receivables, (v) => s.copyWith(receivables: v)),
           typeSwitch('Month close', 'Last day of the month, if the month is still open',
               s.monthClose, (v) => s.copyWith(monthClose: v)),
+          typeSwitch('Budget alerts', 'When a category reaches 80% and 100% of its monthly budget',
+              s.budgetAlerts, (v) => s.copyWith(budgetAlerts: v)),
+          typeSwitch('Weekly reminder', 'Every Sunday: a nudge to look at your week',
+              s.weeklySummary, (v) => s.copyWith(weeklySummary: v)),
           typeSwitch('Credit card payments', 'On each card\'s due day (set below)', s.cards, (v) => s.copyWith(cards: v)),
           if (cards.isNotEmpty)
             for (final c in cards)
@@ -192,7 +209,7 @@ class _ReminderSettingsScreenState extends ConsumerState<ReminderSettingsScreen>
                 contentPadding: const EdgeInsets.only(left: 72, right: 16),
                 title: Text(c.name),
                 trailing: Text(
-                  s.cardDueDays[c.id] == null ? 'Set day' : 'Day ${s.cardDueDays[c.id]}',
+                  _effectiveDay(c, s) <= 0 ? 'Set day' : 'Day ${_effectiveDay(c, s)}',
                   style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600),
                 ),
                 onTap: on && s.cards ? () => _pickCardDay(c) : null,

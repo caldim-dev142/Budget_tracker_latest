@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +25,7 @@ import '../../insights/insights_data.dart';
 import '../../insights/insights_engine.dart';
 import '../../insights/insights_models.dart';
 import '../../insights/number_guard.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Annual Targets overview — displayed on dashboard as a quick summary.
 final _dashAnnualTargetsProvider = StreamProvider.autoDispose
@@ -100,6 +103,7 @@ class DashboardScreen extends ConsumerWidget {
             _InsightsPreviewCard(waterfall: vm.waterfall, ym: ym),
             const SizedBox(height: 12),
             const RecurringDueCard(showManageLink: true),
+            const SizedBox(height: 16),
             _WaterfallCard(result: vm.waterfall),
             const SizedBox(height: 16),
             _AccountsPanel(
@@ -156,20 +160,26 @@ class _HeroRemaining extends StatelessWidget {
       child: PressableScale(
         borderRadius: BorderRadius.circular(24),
         child: Container(
+          // Glass hero: a teal-to-indigo backdrop with a frosted panel on top.
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF2F6FED), Color(0xFF5B8DEF)],
+              colors: [Color(0xFF0F766E), Color(0xFF0B3B4A), Color(0xFF4F46E5)],
+              stops: [0.0, 0.55, 1.0],
             ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2F6FED).withValues(alpha: 0.28),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(28),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0x570A1432),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0x59FFFFFF)),
           ),
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
@@ -238,7 +248,7 @@ class _HeroRemaining extends StatelessWidget {
                     child: _HeroSubMetric(
                       label: 'Income',
                       amount: waterfall.income,
-                      color: const Color(0xFFA8F5CB),
+                      color: Color(0xFF5EEAD4),
                     ),
                   ),
                   Container(height: 28, width: 1, color: Colors.white.withValues(alpha: 0.2)),
@@ -266,6 +276,9 @@ class _HeroRemaining extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+              ),
+            ),
           ),
         ),
       ),
@@ -336,10 +349,8 @@ class _WaterfallCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: cs.outlineVariant),
         ),
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -350,13 +361,13 @@ class _WaterfallCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8EAF6),
+                    color: const Color(0xFFDDF3F0),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.show_chart_rounded,
                     size: 20,
-                    color: Color(0xFF3F51B5),
+                    color: Color(0xFF0F766E),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -458,17 +469,17 @@ class _WaterfallRow extends ConsumerWidget {
 
     if (step.isFinal) {
       badgeBg = const Color(0xFFE0F2F1);
-      iconColor = const Color(0xFF00897B);
+      iconColor = LayerPalette.income;
       iconData = Icons.add_rounded;
       textColor = const Color(0xFF00796B);
     } else if (step.isAddition) {
       badgeBg = const Color(0xFFE0F2F1);
-      iconColor = const Color(0xFF00897B);
+      iconColor = LayerPalette.income;
       iconData = Icons.add_rounded;
       textColor = const Color(0xFF00796B);
     } else {
       badgeBg = const Color(0xFFECEFF1);
-      iconColor = const Color(0xFF78909C);
+      iconColor = LayerPalette.reserves;
       iconData = Icons.remove_rounded;
       textColor = cs.onSurface;
     }
@@ -665,7 +676,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'This is the cumulative starting point: your account opening balance for the month, plus any reserves carried forward from last month.',
         'icon': Icons.account_balance_wallet_outlined,
-        'color': const Color(0xFF5C6BC0),
+        'color': LayerPalette.income,
       };
     case 'Income':
       return {
@@ -674,7 +685,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'All income entries (salary, freelance, dividends, etc.) minus any income deductions (TDS, PF, insurance premiums deducted at source). Only "income" and "incomeDeduction" kind entries count here.',
         'icon': Icons.trending_up_rounded,
-        'color': const Color(0xFF00897B),
+        'color': LayerPalette.income,
       };
     case 'Adjustments':
       return {
@@ -683,7 +694,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'One-time corrections that don\'t fit standard buckets — refunds, cash-backs, corrections, or manual overrides. Positive adjustments add to your budget, negative ones reduce it.',
         'icon': Icons.tune_rounded,
-        'color': const Color(0xFFF59E0B),
+        'color': LayerPalette.adjustments,
       };
     case 'Spending':
       return {
@@ -692,7 +703,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'All regular expenditure: groceries, utilities, transport, dining, entertainment, etc. These reduce your available balance dollar-for-dollar.',
         'icon': Icons.shopping_cart_outlined,
-        'color': const Color(0xFFEF4444),
+        'color': LayerPalette.spending,
       };
     case 'Protection':
       return {
@@ -701,7 +712,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'Premiums, emergency fund contributions, and financial safety net payments. These are intentional outflows that protect your future financial stability.',
         'icon': Icons.shield_outlined,
-        'color': const Color(0xFF3B82F6),
+        'color': LayerPalette.protection,
       };
     case 'Saving':
       return {
@@ -710,16 +721,16 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'Contributions to savings goals, mutual funds, SIPs, or long-term wealth accumulation. This money is set aside — not spent but not freely available either.',
         'icon': Icons.savings_outlined,
-        'color': const Color(0xFF8B5CF6),
+        'color': LayerPalette.saving,
       };
     case 'Reserves':
       return {
-        'subtitle': 'Sinking funds & CC buffer',
-        'formula': 'Sinking Fund Reserves + CC Outstanding − Return Awaited',
+        'subtitle': 'Sinking funds, manual reserves & CC buffer',
+        'formula': 'Sinking Funds + Manual Reserves + CC Outstanding − Return Awaited',
         'description':
-            'Reserves set aside for sinking funds (emergency buffer, planned big expenses) plus credit card outstanding balance, minus money others owe you. This protects you from future cash-flow gaps.',
+            'Reserves set aside in Sinking Funds and Planning → Reserves plus credit card outstanding balance, minus money others owe you. This protects you from future cash-flow gaps.',
         'icon': Icons.account_balance_outlined,
-        'color': const Color(0xFF78909C),
+        'color': LayerPalette.reserves,
       };
     case 'Remaining':
       return {
@@ -728,7 +739,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'description':
             'Your final discretionary budget remaining for the month. A positive number means you\'re on track. A negative number means you\'ve over-allocated — review your spending or adjust reserves.',
         'icon': Icons.check_circle_outline_rounded,
-        'color': const Color(0xFF00897B),
+        'color': LayerPalette.income,
       };
     default:
       return {
@@ -736,7 +747,7 @@ Map<String, dynamic> _waterfallStepInfo(String label, WaterfallResult r) {
         'formula': label,
         'description': 'This step represents the $label allocation in your budget waterfall.',
         'icon': Icons.info_outline_rounded,
-        'color': const Color(0xFF78909C),
+        'color': LayerPalette.reserves,
       };
   }
 }
@@ -878,13 +889,13 @@ class _AccountsPanel extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3EEFF),
+                        color: const Color(0xFFDDF3F0),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.account_balance_outlined,
                         size: 20,
-                        color: Color(0xFF1F5BD6),
+                        color: Color(0xFF0F766E),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -905,7 +916,7 @@ class _AccountsPanel extends StatelessWidget {
                     child: Text(
                       'View All',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: const Color(0xFF2F6FED),
+                            color: const Color(0xFF0F766E),
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
@@ -941,7 +952,7 @@ class _AccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final amountColor = isLiability ? const Color(0xFFFF6B6B) : cs.onSurface;
+    final amountColor = isLiability ? LayerPalette.spending : cs.onSurface;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -949,7 +960,7 @@ class _AccountRow extends StatelessWidget {
         children: [
           Icon(icon,
               size: 20,
-              color: isLiability ? const Color(0xFFFF6B6B) : const Color(0xFF546E7A)),
+              color: isLiability ? LayerPalette.spending : LayerPalette.reserves),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -989,8 +1000,9 @@ class _LayerBudgetsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // Layers the user has actually set a budget for.
-    final planned = budgets.where((b) => b.budget.paise > 0).toList();
+    // All three layers always show. A layer without a budget shows what has
+    // been spent so far and says that no budget is set, instead of vanishing.
+    final anyBudget = budgets.any((b) => b.budget.paise > 0);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1020,15 +1032,14 @@ class _LayerBudgetsSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              if (planned.isEmpty)
+              for (final layer in budgets) _LayerBudgetRow(layer: layer),
+              if (!anyBudget)
                 Text(
-                  'Set up layer budgets in the Budget tab for real-time tracking.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  'Set budgets in the Budget tab to track each layer here.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
-                )
-              else
-                for (final layer in planned) _LayerBudgetRow(layer: layer),
+                ),
             ],
           ),
         ),
@@ -1044,6 +1055,37 @@ class _LayerBudgetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    if (layer.budget.paise <= 0) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(layer.name,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('No budget set',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Text(MoneyFormatter.formatCompact(layer.actual),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+    }
     final over = layer.isOverBudget;
     final color = over ? cs.error : cs.primary;
     final pct = layer.pctUsed;
@@ -1300,10 +1342,10 @@ class _AnnualTargetsCard extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                          color: LayerPalette.saving.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.flag_rounded, color: Color(0xFF8B5CF6), size: 16),
+                        child: const Icon(Icons.flag_rounded, color: LayerPalette.saving, size: 16),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1335,7 +1377,7 @@ class _AnnualTargetsCard extends ConsumerWidget {
                       _AnnualTargetStat(
                         label: 'Income Target',
                         amount: Money(totalIncomePaise),
-                        color: const Color(0xFF00A887),
+                        color: LayerPalette.income,
                       ),
                       const SizedBox(width: 8),
                       _AnnualTargetStat(
@@ -1347,7 +1389,7 @@ class _AnnualTargetsCard extends ConsumerWidget {
                       _AnnualTargetStat(
                         label: 'Net Savings',
                         amount: Money(netSavingsPaise),
-                        color: netSavingsPaise >= 0 ? const Color(0xFF8B5CF6) : cs.error,
+                        color: netSavingsPaise >= 0 ? LayerPalette.saving : cs.error,
                       ),
                     ],
                   ),
@@ -1355,7 +1397,7 @@ class _AnnualTargetsCard extends ConsumerWidget {
                     const SizedBox(height: 12),
                     ...targets.map((t) {
                       final isIncome = t.type == 'income';
-                      final targetColor = isIncome ? const Color(0xFF00A887) : const Color(0xFFEF4444);
+                      final targetColor = isIncome ? LayerPalette.income : LayerPalette.spending;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Row(
@@ -1544,7 +1586,7 @@ class _InsightsPreviewCard extends ConsumerWidget {
                                 color: lines.first.tone == InsightTone.watch
                                     ? const Color(0xFFF2A93B)
                                     : lines.first.tone == InsightTone.good
-                                        ? const Color(0xFF1E8E5A)
+                                        ? LayerPalette.income
                                         : cs.onSurfaceVariant,
                               ),
                             ),

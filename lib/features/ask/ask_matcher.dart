@@ -135,7 +135,50 @@ YearMonth? matchMonth(String question, YearMonth now) {
   return null;
 }
 
-/// The longest known category name that appears in the question.
+/// Words that never name a category or account, so "how much did I spend this
+/// month" cannot match something called "Month" or "Spend".
+const Set<String> _nameStop = {
+  'the', 'and', 'for', 'you', 'your', 'our', 'any', 'all', 'are', 'was', 'were',
+  'has', 'have', 'had', 'did', 'does', 'done', 'can', 'could', 'would', 'should',
+  'will', 'who', 'what', 'when', 'where', 'why', 'which', 'how', 'much', 'many',
+  'this', 'that', 'these', 'those', 'with', 'from', 'into', 'about', 'than',
+  'more', 'less', 'most', 'least', 'top', 'show', 'tell', 'give', 'list', 'get',
+  'got', 'last', 'week', 'year', 'next', 'total', 'amount', 'money', 'paid',
+  'pay', 'cost', 'spendings', 'again', 'also', 'just', 'only', 'other', 'some',
+  'there', 'then', 'them', 'their', 'mine', 'out', 'off', 'per', 'but', 'not',
+  'its', 'let', 'see', 'now', 'today', 'days', 'day',
+};
+
+List<String> _words(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9\s-]'), ' ')
+    .split(RegExp(r'[\s-]+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// True if the typed word [w] is the name word [t], its plural, or (for four
+/// letters or more) the start of it.
+bool wordFitsName(String w, String t) =>
+    w == t || t == '${w}s' || w == '${t}s' || (w.length >= 4 && t.startsWith(w));
+
+/// A single typed word that names part of a category ("food" for "Hotel /
+/// Restaurant Food", "electricity" for "Electricity Bill 1"), or null.
+String? _partialName(String question, List<String> names) {
+  final nameWords = [for (final n in names) _words(n)];
+  String? best;
+  for (final w in _words(question)) {
+    if (w.length < 3 || RegExp(r'^[0-9]+$').hasMatch(w)) continue;
+    if (_nameStop.contains(w) || _vocab.contains(w)) continue;
+    if (best != null && w.length <= best.length) continue;
+    final fits = nameWords.any((tokens) => tokens.any((t) => t.length >= 3 && wordFitsName(w, t)));
+    if (fits) best = w;
+  }
+  return best;
+}
+
+/// The longest known category name that appears in the question. When no full
+/// name is typed, a single word that is part of a name is returned instead
+/// ("food", "electricity"); the answer then covers every category it fits.
 String? matchCategory(String question, List<String> categoryNames) {
   final q = _normalise(question);
   String? best;
@@ -146,7 +189,7 @@ String? matchCategory(String question, List<String> categoryNames) {
       if (best == null || name.length > best.length) best = name;
     }
   }
-  return best;
+  return best ?? _partialName(question, categoryNames);
 }
 
 /// The longest known account name that appears in the question.
@@ -224,6 +267,8 @@ AskRequest? matchFollowUp(
       AskIntent.unusualSpending,
       AskIntent.duplicates,
       AskIntent.incomeTotal,
+      AskIntent.totalSpend,
+      AskIntent.totalSaved,
     };
     if (!monthly.contains(last.intent)) return null;
     return AskRequest(last.intent, month: month, category: last.category);
@@ -256,14 +301,35 @@ AskRequest? matchQuestion(
     'forecast', 'low balance', 'run out', 'cash flow', 'cashflow', 'upcoming',
     'coming days', 'next week', 'next 7 days', 'next 30 days', 'bills due', 'due soon',
     'run low', 'running low', 'enough cash', 'short of cash',
+    'upcoming bill*', 'pending bill*', 'unpaid bill*', 'next bill*', 'my bills', 'bills coming',
+    'bills are coming', 'bills this week', 'due bills', 'bill due*', 'what bills',
   ])) {
     return const AskRequest(AskIntent.cashFlow);
   }
-  if (_any(q, ['debt*', 'owe', 'loan*', 'emi', 'emis', 'outstanding', 'interest', 'credit card*'])) {
+  if (_any(q, ['debt*', 'owe', 'loan*', 'emi', 'emis', 'outstanding', 'interest', 'credit card*',
+    'card due*', 'card bill*', 'cards due', 'card payment*'])) {
     return const AskRequest(AskIntent.debts);
   }
   if (_any(q, ['goal*', 'on track', 'target*'])) {
     return const AskRequest(AskIntent.goals);
+  }
+  final spendWord0 = _any(q, ['spend*', 'spent', 'expense*']);
+  // Account balances: "balance", "how much cash do I have".
+  if (_any(q, [
+        'account balance*', 'bank balance*', 'cash balance', 'cash do i have',
+        'how much cash', 'cash in hand', 'cash in bank', 'money in my account*',
+        'money in my bank', 'money do i have', 'my cash', 'balances',
+      ]) ||
+      (_any(q, ['balance*']) &&
+          !_any(q, ['why', 'low', 'short', 'remaining', 'left', 'explain', 'month*', 'forecast', 'compar*']))) {
+    return const AskRequest(AskIntent.accountBalances);
+  }
+  // Total saved: "how much did I save", "my savings".
+  if (_any(q, ['sav*']) &&
+      !spendWord0 &&
+      !_any(q, ['goal*', 'categor*', 'why', 'explain', 'compar*', 'rate', 'low']) &&
+      _any(q, ['much', 'total', 'my', 'did', 'have', 'how', 'what', 'show'])) {
+    return AskRequest(AskIntent.totalSaved, month: month);
   }
   final category0 = matchCategory(question, categoryNames);
   final account0 = matchAccount(question, accountNames);
@@ -315,6 +381,19 @@ AskRequest? matchQuestion(
   if (_any(q, ['top', 'biggest', 'largest', 'highest', 'most']) &&
       _any(q, ['categor*', 'spend*', 'spent', 'expense*'])) {
     return AskRequest(AskIntent.topCategories, month: month);
+  }
+  // Total spending: "how much did I spend this month", "total expenses".
+  // "...on <something>" is left alone: it is a question about that thing.
+  final onSomething = RegExp(r' (on|for|at|towards) (?!this |last |the month|my |all |everything|the year|me )').hasMatch(q);
+  if (!onSomething &&
+      !_any(q, [
+        'why', 'explain', 'remaining', 'left', 'low', 'short', 'top', 'biggest', 'largest',
+        'highest', 'smallest', 'lowest', 'cheapest', 'most', 'least', 'categor*', 'compar*',
+        'income', 'earned',
+      ]) &&
+      (_any(q, ['total expense*', 'total spend*', 'all expenses', 'my spending', 'my expense*', 'my spend']) ||
+          (spendWord0 && _any(q, ['much', 'total', 'my', 'what', 'show', 'how', 'all'])))) {
+    return AskRequest(AskIntent.totalSpend, month: month);
   }
   if (_any(q, ['why', 'remaining', 'left', 'low', 'short', 'balance', 'explain'])) {
     return AskRequest(AskIntent.explainRemaining, month: month);

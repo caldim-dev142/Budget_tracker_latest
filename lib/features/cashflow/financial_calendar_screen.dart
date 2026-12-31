@@ -10,6 +10,7 @@ import 'cash_flow_data.dart';
 import 'cash_flow_engine.dart';
 import 'cash_flow_ui.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../core/theme/app_theme.dart';
 
 class FinancialCalendarScreen extends ConsumerStatefulWidget {
   const FinancialCalendarScreen({super.key});
@@ -159,8 +160,8 @@ class _FinancialCalendarScreenState
                     _LegendDot(color: Color(0xFFB3261E), label: 'Card bill'),
                     _LegendDot(color: Color(0xFFF2A93B), label: 'Bill'),
                     _LegendDot(color: Color(0xFFF2994A), label: 'Repeating'),
-                    _LegendDot(color: Color(0xFF7C6CF0), label: 'EMI'),
-                    _LegendDot(color: Color(0xFF1E8E5A), label: 'Money in'),
+                    _LegendDot(color: LayerPalette.protection, label: 'EMI'),
+                    _LegendDot(color: LayerPalette.income, label: 'Money in'),
                   ],
                 ),
               ],
@@ -176,7 +177,7 @@ class _FinancialCalendarScreenState
                   child: _MonthStat(
                     label: 'Coming in',
                     value: rupees(monthIn),
-                    color: const Color(0xFF1E8E5A),
+                    color: LayerPalette.income,
                   ),
                 ),
                 Container(width: 1, height: 32, color: cs.outlineVariant),

@@ -12,8 +12,10 @@ import '../auth/providers/auth_providers.dart';
 import '../categorize/category_rules.dart';
 import '../transactions/presentation/add_entry_screen.dart' show EntryPrefill;
 import '../transactions/providers/transactions_providers.dart';
+import 'sms_classifier.dart';
 import 'sms_parser.dart';
 import '../../core/theme/app_reveal.dart';
+import '../../core/theme/app_theme.dart';
 
 /// More → Add from bank SMS (Tier 2 #13). Paste (or share) one or more bank /
 /// UPI messages; each becomes a draft the user reviews in the normal Add
@@ -75,13 +77,25 @@ class _SmsCaptureScreenState extends ConsumerState<SmsCaptureScreen> {
       final now = DateTime.now();
       final d = sms.date;
       final isToday = d == null || (d.year == now.year && d.month == now.month && d.day == now.day);
+      // The user's own category rule wins; otherwise read the wording
+      // (mutual fund -> Savings, insurance -> Protection, salary -> Income...).
+      final cls = classifyAlert(sms.source, direction: sms.kind);
+      final kind = ruleCategoryId != null ? (sms.kind ?? 'spending') : cls.kind;
+      var categoryId = ruleCategoryId;
+      if (categoryId == null && cls.categoryName != null) {
+        final cats = await ref.read(activeCategoriesProvider(_entryKind(kind)).future);
+        categoryId = cats.where((c) => c.name.toLowerCase() == cls.categoryName!.toLowerCase()).firstOrNull?.id;
+      }
+      if (!mounted) return;
       final saved = await context.push<bool>(
-        '/transactions/add?kind=${sms.kind ?? 'spending'}',
+        '/transactions/add?kind=$kind',
         extra: EntryPrefill(
           amountPaise: sms.amountPaise,
           note: sms.merchant,
           date: isToday ? now : d,
-          categoryId: ruleCategoryId,
+          categoryId: categoryId,
+          // Unknown category: leave it empty for the user, never an old default.
+          noDefaultCategory: true,
         ),
       );
       if (saved == true && mounted) setState(() => _added.add(index));
@@ -89,6 +103,13 @@ class _SmsCaptureScreenState extends ConsumerState<SmsCaptureScreen> {
       _opening = false;
     }
   }
+
+  EntryKind _entryKind(String k) => switch (k) {
+        'income' => EntryKind.income,
+        'saving' => EntryKind.saving,
+        'protection' => EntryKind.protection,
+        _ => EntryKind.spending,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +216,8 @@ class _SmsCard extends ConsumerWidget {
       );
     }
 
-    final income = sms.kind == 'income';
+    final cls = classifyAlert(sms.source, direction: sms.kind);
+    final income = cls.kind == 'income';
     final date = sms.date;
     final catName = ruleCategoryId == null ? null : categoryNames[ruleCategoryId];
     final dup = ref.watch(_possibleDuplicateProvider((amount: sms.amountPaise!, kind: sms.kind ?? 'spending', date: date)));
@@ -213,16 +235,16 @@ class _SmsCard extends ConsumerWidget {
                   '${income ? '+' : '−'}${MoneyFormatter.formatCompact(Money(sms.amountPaise!))}',
                   style: text.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: income ? Colors.green.shade700 : cs.onSurface,
+                    color: income ? LayerPalette.income : cs.onSurface,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Chip(
-                  label: Text(sms.kind == null ? 'Type?' : (income ? 'Income' : 'Expense')),
+                  label: Text(sms.kind == null && cls.kind == 'spending' ? 'Type?' : kindLabel(cls.kind)),
                   visualDensity: VisualDensity.compact,
                 ),
                 const Spacer(),
-                if (added) Icon(Icons.check_circle_rounded, color: Colors.green.shade700),
+                if (added) Icon(Icons.check_circle_rounded, color: LayerPalette.income),
               ],
             ),
             if (sms.merchant != null) Text(sms.merchant!, style: text.titleSmall),
@@ -230,7 +252,7 @@ class _SmsCard extends ConsumerWidget {
               [
                 date == null ? 'Today' : DateFormat('d MMM yyyy').format(date),
                 if (sms.accountHint != null) 'A/c ••${sms.accountHint}',
-                if (catName != null) '$catName (rule)',
+                if (catName != null) '$catName (rule)' else if (cls.categoryName != null) 'Suggested: ${cls.categoryName}',
               ].join(' · '),
               style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),

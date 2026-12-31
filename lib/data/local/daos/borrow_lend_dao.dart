@@ -147,6 +147,49 @@ class BorrowLendDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Part of a lent amount came back. Lowers what is still owed; the part that
+  /// came back is recorded as a 'Returned by' adjustment, exactly like a full
+  /// return, so the waterfall ends in the same place as one full return would.
+  /// Paying the whole remaining amount settles the record. Never touches accounts.
+  Future<void> repayReceivablePart(String id, int partPaise) async {
+    final rec = await getReceivable(id);
+    if (rec == null || rec.status != 'open') return;
+    if (partPaise <= 0 || partPaise > rec.amountPaise) {
+      throw ArgumentError('Amount must be between 1 paisa and what is still owed.');
+    }
+    if (partPaise == rec.amountPaise) {
+      await settleReceivable(id);
+      return;
+    }
+    await transaction(() async {
+      final now = DateTime.now();
+      final remaining = rec.amountPaise - partPaise;
+      if (rec.entryId != null) {
+        await (update(entriesTable)..where((e) => e.id.equals(rec.entryId!))).write(
+          EntriesTableCompanion(amountPaise: Value(remaining), updatedAt: Value(now)),
+        );
+      }
+      await into(entriesTable).insertOnConflictUpdate(
+        EntriesTableCompanion.insert(
+          id: _uuid.v4(),
+          householdId: rec.householdId,
+          categoryId: 'return-received-system-cat-${rec.householdId}',
+          kind: 'adjustment',
+          entryDate: now,
+          amountPaise: partPaise,
+          note: Value('Returned by: ${rec.personName} (part)'),
+          createdBy: rec.householdId,
+          version: const Value(1),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await (update(receivablesTable)..where((r) => r.id.equals(id))).write(
+        ReceivablesTableCompanion(amountPaise: Value(remaining)),
+      );
+    });
+  }
+
   /// Delete a receivable and soft-delete its linked entry (preserving tombstone for sync).
   Future<void> deleteReceivable(String id) async {
     final rec = await getReceivable(id);
@@ -275,6 +318,48 @@ class BorrowLendDao extends DatabaseAccessor<AppDatabase>
     await (update(plannedBillsTable)..where((b) => b.id.equals(id))).write(
       const PlannedBillsTableCompanion(isPaid: Value(true)),
     );
+  }
+
+  /// Part of a borrowed amount was paid. Lowers what is still owed and records the
+  /// part as a spending entry, like a full payment. Paying the whole remaining
+  /// amount settles the bill. Never touches accounts.
+  Future<void> repayPlannedBillPart(String id, int partPaise) async {
+    final bill = await getBill(id);
+    if (bill == null || bill.isPaid) return;
+    if (partPaise <= 0 || partPaise > bill.amountPaise) {
+      throw ArgumentError('Amount must be between 1 paisa and what is still owed.');
+    }
+    if (partPaise == bill.amountPaise) {
+      await settlePlannedBill(id);
+      return;
+    }
+    await transaction(() async {
+      final now = DateTime.now();
+      final remaining = bill.amountPaise - partPaise;
+      if (bill.entryId != null) {
+        await (update(entriesTable)..where((e) => e.id.equals(bill.entryId!))).write(
+          EntriesTableCompanion(amountPaise: Value(remaining), updatedAt: Value(now)),
+        );
+      }
+      await into(entriesTable).insertOnConflictUpdate(
+        EntriesTableCompanion.insert(
+          id: _uuid.v4(),
+          householdId: bill.householdId,
+          categoryId: 'bill-pay-system-cat-${bill.householdId}',
+          kind: 'spending',
+          entryDate: now,
+          amountPaise: partPaise,
+          note: Value('Paid: ${bill.name} (part)'),
+          createdBy: bill.householdId,
+          version: const Value(1),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await (update(plannedBillsTable)..where((b) => b.id.equals(id))).write(
+        PlannedBillsTableCompanion(amountPaise: Value(remaining)),
+      );
+    });
   }
 
   /// Delete a planned bill and soft-delete its linked entry (preserving tombstone for sync).

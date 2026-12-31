@@ -10,6 +10,7 @@ import 'cash_flow_data.dart';
 import 'cash_flow_engine.dart';
 import 'cash_flow_ui.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../core/theme/app_theme.dart';
 
 class CashFlowForecastScreen extends ConsumerStatefulWidget {
   const CashFlowForecastScreen({super.key});
@@ -150,7 +151,7 @@ class _CashFlowForecastScreenState
         else
           NoticeBox(
             icon: Icons.check_circle_outline_rounded,
-            color: const Color(0xFF1E8E5A),
+            color: LayerPalette.income,
             text:
                 'You stay above zero for the next $_days days. '
                 'Lowest point: ${rupees(f.lowestPaise)} on ${shortDate(f.lowestDate)}.',

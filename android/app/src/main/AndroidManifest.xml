@@ -46,6 +46,17 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- Optional "Bank alerts": reads money alerts from messaging/UPI/bank apps only after the user
+             switches on Notification access for CalBudget in Android Settings. -->
+        <service
+            android:name=".BankAlertListener"
+            android:exported="true"
+            android:label="CalBudget bank alerts"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
         <!-- flutter_local_notifications: deliver scheduled reminders and restore them after reboot -->
         <receiver
             android:exported="false"

@@ -36,10 +36,8 @@ class AppInitService {
       await db.categoryDao.upsertAll(companions);
     }
 
-    // ── 2. Upgrade patch — ensure deduction flags are correct ──────────────
-    await (db.update(db.categoriesTable)
-          ..where((c) => c.name.equals('Lending/Return(-)') | c.name.equals('Others(Outflow)')))
-        .write(const CategoriesTableCompanion(isDeduction: Value(true)));
+    // ── 2. Upgrade patch — ensure deduction flags and user-friendly adjustment labels
+    await _upgradeAdjustmentCategories(db);
 
     // Fix inverted category/subcategory (e.g. groupCode: 'Pod', name: 'electronic')
     await (db.update(db.categoriesTable)
@@ -294,7 +292,57 @@ class AppInitService {
     await seedForHousehold(db, householdId);
     // Ensure system categories (lend, borrow, bill-pay, return-received) exist for this household.
     await db.ensureSystemCategoriesForHousehold(householdId);
+    await _upgradeAdjustmentCategories(db);
     await _restoreMangledSystemCategories(db);
+  }
+
+  /// Replaces confusing legacy adjustment labels (like 'Borrow/Return(-)' on an
+  /// addition category) with clear '(+)' / '(-)' labels and keeps adj-05/adj-06
+  /// deduction flags intact. Only renames exact legacy default names so user
+  /// custom edits are never overwritten.
+  static Future<void> _upgradeAdjustmentCategories(AppDatabase db) async {
+    const legacyRenames = <String, ({String name, bool isDeduction})>{
+      'Credit Card Borrow/Payment': (
+        name: 'Credit Card Cash / Refund (+)',
+        isDeduction: false,
+      ),
+      'Borrow/Return(-)': (
+        name: 'Borrowed / Received Back (+)',
+        isDeduction: false,
+      ),
+      'Temporary In/Out(-)': (
+        name: 'Temporary Cash In (+)',
+        isDeduction: false,
+      ),
+      'Others(Inflow)': (
+        name: 'Other Additions (+)',
+        isDeduction: false,
+      ),
+      'Lending/Return(-)': (
+        name: 'Lent Out / Repaid (-)',
+        isDeduction: true,
+      ),
+      'Others(Outflow)': (
+        name: 'Other Deductions (-)',
+        isDeduction: true,
+      ),
+    };
+
+    for (final entry in legacyRenames.entries) {
+      await (db.update(db.categoriesTable)..where((c) => c.name.equals(entry.key)))
+          .write(CategoriesTableCompanion(
+            name: Value(entry.value.name),
+            isDeduction: Value(entry.value.isDeduction),
+          ));
+    }
+
+    await (db.update(db.categoriesTable)
+          ..where((c) =>
+              c.id.equals('adj-05') |
+              c.id.equals('adj-06') |
+              c.id.like('%-adj-05') |
+              c.id.like('%-adj-06')))
+        .write(const CategoriesTableCompanion(isDeduction: Value(true)));
   }
 
   /// Wipes all user data from the local Drift database.

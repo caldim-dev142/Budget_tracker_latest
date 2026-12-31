@@ -18,6 +18,7 @@ class ParsedSms {
     this.merchant,
     this.date,
     this.accountHint,
+    this.refId,
     this.warnings = const [],
     this.rejectReason,
   });
@@ -35,6 +36,9 @@ class ParsedSms {
 
   /// Last digits of the account / card, e.g. "1234".
   final String? accountHint;
+
+  /// Bank reference (UPI Ref / RRN / UTR), the same on every copy of one transaction.
+  final String? refId;
   final List<String> warnings;
 
   /// Set when this is not a usable transaction message (OTP, no amount...).
@@ -70,6 +74,29 @@ const _months = {
   'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
   'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
 };
+
+final _refRe = RegExp(
+  r'\b(?:upi\s*ref(?:erence)?(?:\s*(?:no|number|id))?\.?|ref(?:erence)?(?:\s*(?:no|number|id))?\.?|rrn|utr|txn\s*id)\s*[:#\-]?\s*(\d{9,18})\b',
+  caseSensitive: false,
+);
+
+/// The bank reference number in a message, if it has one.
+String? extractRefId(String message) => _refRe.firstMatch(message)?.group(1);
+
+/// The message without the sender code at the front ("JD-CUBANK-S.") and
+/// without the bank's legal tail ("Not you? Call 1800.../SMS BLOCK UPI to ...").
+String cleanSmsText(String text) {
+  var t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  t = t.replaceFirst(RegExp(r'^[A-Za-z]{2}-[A-Za-z][A-Za-z0-9]{2,9}(?:-[A-Za-z])?\s*[.:\-]\s*'), '');
+  t = t.replaceFirst(RegExp(r'\s*(?:not you|if not you|if you did not)\b.*$', caseSensitive: false), '');
+  t = t.replaceFirst(RegExp(r'\s*(?:call|dial)\s+\d[\d/ -]{6,}.*$', caseSensitive: false), '');
+  t = t.replaceFirst(RegExp(r'\s*sms\s+block\b.*$', caseSensitive: false), '');
+  return t.trim();
+}
+
+/// True when the text starts with a sender code like "JD-CUBANK-S.".
+bool hasSenderPrefix(String text) =>
+    RegExp(r'^\s*[A-Za-z]{2}-[A-Za-z][A-Za-z0-9]{2,9}(?:-[A-Za-z])?\s*[.:\-]').hasMatch(text);
 
 /// Splits pasted text into separate messages (blank line between messages).
 List<String> splitMessages(String text) {
@@ -110,7 +137,10 @@ ParsedSms parseSms(String message, {DateTime? now}) {
 
   // ── Direction: the earliest debit / credit word wins ──
   // "Credit Card" / "Debit Card" name the card, not the direction.
-  final dirText = msg.replaceAll(RegExp(r'\b(credit|debit)\s*card\b', caseSensitive: false), 'card');
+  // "Priya paid you ₹1.00" / "sent you" is money coming IN, even though it says "paid".
+  final dirText = msg
+      .replaceAll(RegExp(r'\b(credit|debit)\s*card\b', caseSensitive: false), 'card')
+      .replaceAll(RegExp(r'\b(paid|sent|transferred)\s+you\b', caseSensitive: false), 'received from');
   final d = _debitRe.firstMatch(dirText);
   final c = _creditRe.firstMatch(dirText);
   String? kind;
@@ -138,6 +168,7 @@ ParsedSms parseSms(String message, {DateTime? now}) {
     kind: kind,
     merchant: _merchant(msg, kind),
     date: date,
+    refId: extractRefId(msg),
     accountHint: RegExp(r'(?:a/c|ac|acct|account|card)\s*(?:no\.?\s*)?(?:ending\s*)?[x*•]+\s*(\d{3,6})', caseSensitive: false)
         .firstMatch(msg)
         ?.group(1),
@@ -198,6 +229,16 @@ String? _merchant(String msg, String? kind) {
     }
     if (t.length > 60) t = t.substring(0, 60);
     return t;
+  }
+
+  // UPI app alerts: "Mr VIMAL ARUMUGAM paid you ₹1.00" -> the sender's name.
+  if (kind == 'income') {
+    final payer = RegExp(
+      r"^\s*(?:(?:mr|mrs|ms|dr)\.?\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s+(?:paid|sent)\s+you\b",
+      caseSensitive: false,
+    ).firstMatch(msg);
+    final name = clean(payer?.group(1));
+    if (name != null) return name;
   }
 
   // "VPA swiggy@icici" or any UPI id.

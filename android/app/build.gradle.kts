@@ -14,6 +14,25 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// A release build must be signed with the real upload key. Without it Gradle used
+// to fall back to the debug key, which Google Play rejects and which anyone can forge.
+val isReleaseSigningConfigured = keystorePropertiesFile.exists() || System.getenv("STORE_FILE") != null
+
+gradle.taskGraph.whenReady {
+    val releaseRequested = allTasks.any { t ->
+        t.name.contains("Release", ignoreCase = true) &&
+            (t.name.startsWith("assemble") || t.name.startsWith("bundle") || t.name.startsWith("package"))
+    }
+    if (releaseRequested && !isReleaseSigningConfigured &&
+        System.getenv("ALLOW_DEBUG_SIGNED_RELEASE") != "1") {
+        throw GradleException(
+            "Release signing is not configured (no android/key.properties or STORE_FILE). " +
+                "Refusing to sign a release with the debug key. For a local smoke test only, " +
+                "set ALLOW_DEBUG_SIGNED_RELEASE=1."
+        )
+    }
+}
+
 android {
     namespace = "com.caldim.budgettracker"
     compileSdk = 36
@@ -32,8 +51,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
-
-    val isReleaseSigningConfigured = keystorePropertiesFile.exists() || System.getenv("STORE_FILE") != null
 
     signingConfigs {
         if (isReleaseSigningConfigured) {
